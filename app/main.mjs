@@ -55,6 +55,8 @@ function crearVentana() {
   ventana = new BrowserWindow({
     width: p.ancho || 1360, height: p.alto || 860, x: p.x, y: p.y, minWidth: 820, minHeight: 560,
     show: false, backgroundColor: oscuro ? "#161618" : "#ffffff",
+    // el ícono de la ventana y de la barra de tareas; instalado lo pone el ejecutable, pero corriendo desde el código (electron .) sin esto se ve el de Electron
+    icon: join(RAIZ, "build", process.platform === "win32" ? "icon.ico" : "icon.png"),
     titleBarStyle: "hidden", // la barra de título la dibuja la página; los botones de ventana quedan a cargo del sistema
     ...(process.platform === "darwin" ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: overlay(oscuro) }),
     webPreferences: { preload: join(RAIZ, "app", "preload.cjs"), contextIsolation: true, sandbox: true, spellcheck: true },
