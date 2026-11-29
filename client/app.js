@@ -1322,8 +1322,21 @@ function ajustarMarco(visor) {
   const lienzo = visor.querySelector(".proto__lienzo"), caja = visor.querySelector(".marco-caja"), m = visor.querySelector(".marco--celular");
   if (!lienzo || !caja || !m) return;
   const W = 390 + 20, H = 844 + 20; // con el bisel
-  // si el lienzo todavía no tiene medidas (recién dibujado, o la vista oculta), no se calcula nada: se reintenta en el próximo cuadro
-  if (lienzo.clientWidth < 50 || lienzo.clientHeight < 50) { if (!zoomMarco || zoomMarco.auto) { zoomMarco = null; requestAnimationFrame(() => visor.isConnected && ajustarMarco(visor)); } }
+  // si el lienzo todavía no tiene medidas (recién dibujado, o la vista tapada), no se calcula nada con ceros: se espera a que
+  // las tenga y recién ahí se ajusta a la ventana
+  if (lienzo.clientWidth < 50 || lienzo.clientHeight < 50) {
+    if (!lienzo.dataset.esperandoMedidas) {
+      lienzo.dataset.esperandoMedidas = "1";
+      const ro = new ResizeObserver(() => {
+        if (lienzo.clientWidth < 50 || lienzo.clientHeight < 50) return;
+        ro.disconnect(); delete lienzo.dataset.esperandoMedidas;
+        if (!zoomMarco || zoomMarco.auto) zoomMarco = null;
+        if (visor.isConnected) ajustarMarco(visor);
+      });
+      ro.observe(lienzo);
+    }
+    return;
+  }
   if (!zoomMarco || !(zoomMarco.escala > 0)) {
     const escala = Math.max(0.25, Math.min(1, (lienzo.clientHeight - 24) / H, (lienzo.clientWidth - 24) / W));
     zoomMarco = { escala, dx: (lienzo.clientWidth - W * escala) / 2, dy: (lienzo.clientHeight - H * escala) / 2, auto: true };
