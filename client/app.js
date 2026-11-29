@@ -1,5 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=73";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=74";
+import { Marked } from "./vendor/marked.js?v=74";
+import DOMPurify from "./vendor/purify.js?v=74";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -2049,48 +2051,31 @@ function abrirDetalle(coleccion, it) {
   detalle.showModal();
 }
 
-// ---------- markdown mínimo y seguro (escapa primero, formatea después) ----------
+// ---------- markdown (marked + DOMPurify) ----------
+// Markdown completo: tablas, imágenes, enlaces (también los pegados sueltos), listas anidadas, citas, código.
+// El HTML crudo que venga en el texto se muestra como texto, y lo que sale pasa por DOMPurify: nada ejecuta nada.
+const md = new Marked({ gfm: true, breaks: true });
+md.use({
+  renderer: {
+    html(token) { return esc(token.text); },
+    link(token) {
+      const texto = this.parser.parseInline(token.tokens);
+      return `<a href="${esc(token.href)}" target="_blank" rel="noopener"${token.title ? ` title="${esc(token.title)}"` : ""}>${texto}</a>`;
+    },
+    image(token) { return `<img src="${esc(token.href)}" alt="${esc(token.text || "")}" loading="lazy"${token.title ? ` title="${esc(token.title)}"` : ""}>`; },
+  },
+});
+const MD_PERMITIDO = {
+  ALLOWED_TAGS: ["p", "br", "strong", "em", "del", "code", "pre", "a", "img", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "hr", "table", "thead", "tbody", "tr", "th", "td", "input", "span"],
+  ALLOWED_ATTR: ["href", "src", "alt", "title", "target", "rel", "loading", "align", "start", "type", "checked", "disabled"],
+  // DOMPurify pasa por acá cualquier valor de atributo: URLs http(s), mailto, relativas, imágenes en data:, y valores sin esquema (target, align, alt…)
+  ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/|#|data:image\/|[^:]*$)/i,
+};
 function markdown(src) {
-  const lineas = esc(src).replace(/\r\n/g, "\n").split("\n");
-  const out = [];
-  let lista = null;
-  let parrafo = [];
-  let codigo = null;
-  const cerrarParrafo = () => { if (parrafo.length) { out.push(`<p>${inline(parrafo.join("<br>"))}</p>`); parrafo = []; } };
-  const cerrarLista = () => { if (lista) { out.push(`</${lista}>`); lista = null; } };
-  for (const linea of lineas) {
-    if (codigo !== null) {
-      if (/^```/.test(linea)) { out.push(`<pre><code>${codigo.join("\n")}</code></pre>`); codigo = null; }
-      else codigo.push(linea);
-      continue;
-    }
-    if (/^```/.test(linea)) { cerrarParrafo(); cerrarLista(); codigo = []; continue; }
-    const h = linea.match(/^(#{1,4})\s+(.*)$/);
-    if (h) { cerrarParrafo(); cerrarLista(); out.push(`<h3>${inline(h[2])}</h3>`); continue; }
-    const ul = linea.match(/^\s*[-*•]\s+(.*)$/);
-    const ol = linea.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (ul || ol) {
-      cerrarParrafo();
-      const tipo = ul ? "ul" : "ol";
-      if (lista !== tipo) { cerrarLista(); out.push(`<${tipo}>`); lista = tipo; }
-      out.push(`<li>${inline((ul || ol)[1])}</li>`);
-      continue;
-    }
-    if (!linea.trim()) { cerrarParrafo(); cerrarLista(); continue; }
-    cerrarLista();
-    parrafo.push(linea);
-  }
-  if (codigo !== null) out.push(`<pre><code>${codigo.join("\n")}</code></pre>`);
-  cerrarParrafo(); cerrarLista();
-  return out.join("");
-}
-function inline(s) {
-  return s
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*\w])\*(?!\s)(.+?)(?<!\s)\*(?!\w)/g, "$1<em>$2</em>")
-    .replace(/(^|[^\w])_(?!\s)(.+?)(?<!\s)_(?!\w)/g, "$1<em>$2</em>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, `<a href="$2" target="_blank" rel="noopener">$1</a>`);
+  const texto = String(src ?? "").replace(/\r\n/g, "\n").replace(/^(\s*)•\s+/gm, "$1- ");
+  let html;
+  try { html = md.parse(texto); } catch { html = `<p>${esc(texto).replace(/\n/g, "<br>")}</p>`; }
+  return DOMPurify.sanitize(html, MD_PERMITIDO);
 }
 const LIMITE = { titulo: 48, descTarjeta: 120, descFila: 90 };
 function recortar(s, n) { s = String(s ?? ""); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; }
