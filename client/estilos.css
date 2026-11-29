@@ -157,8 +157,8 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--fo
 .barra { flex: none; height: var(--barra-alto); display: flex; align-items: center; gap: 12px; padding: 0 16px 0 10px; border-bottom: 1px solid var(--gris-200); background: var(--blanco); }
 .barra__abrir-lateral { display: none; }
 .marco-app--plegado .barra__abrir-lateral { display: inline-flex; }
-.barra__marca { display: none; }
-.marco-app--plegado .barra__marca { display: inline; }
+.barra .barra__marca { display: none; }
+.marco-app--plegado .barra .barra__marca { display: inline-flex; }
 .barra__proyecto { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--tinta); cursor: pointer; max-width: 50vw; }
 .barra__proyecto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barra__proyecto::after { content: ""; width: 7px; height: 7px; border-right: 1.6px solid var(--gris-500); border-bottom: 1.6px solid var(--gris-500); transform: translateY(-2px) rotate(45deg); flex: none; }
@@ -169,7 +169,7 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--fo
   .lateral { position: fixed; top: 0; bottom: 0; left: 0; z-index: 31; box-shadow: var(--sombra-media); }
   .marco-app:not(.marco-app--plegado) .lateral__velo { display: block; }
   .barra__abrir-lateral { display: inline-flex; }
-  .barra__marca { display: inline; }
+  .barra .barra__marca { display: inline-flex; }
 }
 /* la app de escritorio: la barra es la barra de título de la ventana (se arrastra desde ahí) y deja lugar a los botones del sistema */
 body.escritorio .barra, body.escritorio .lateral__cab { -webkit-app-region: drag; }
@@ -179,7 +179,8 @@ body.escritorio.mac .lateral__cab { padding-left: 84px; }
 body.escritorio.mac .marco-app--plegado .barra { padding-left: 84px; }
 .inicio__acciones .btn--secundario { display: none; } /* Uso y Configuración ya están en la barra lateral */
 @media (max-width: 900px) { .inicio__acciones .btn--secundario { display: inline-flex; } }
-.marca { font-weight: 700; font-size: 18px; color: var(--tinta); text-decoration: none; letter-spacing: -0.03em; }
+.marca { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--tinta); text-decoration: none; letter-spacing: -0.03em; }
+.marca img { width: 22px; height: 22px; border-radius: 5px; display: block; }
 
 .barra__estado { margin-left: auto; font-size: 13px; color: var(--gris-500); }
 
