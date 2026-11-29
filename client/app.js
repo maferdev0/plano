@@ -1,5 +1,5 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=71";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=73";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -478,7 +478,15 @@ function renderVista() {
 }
 
 const mensajesEl = $("#mensajes");
-function scrollAlFinal() { mensajesEl.scrollTop = mensajesEl.scrollHeight; }
+// Si la conversación está oculta (otra pestaña, Configuración), scrollHeight es 0 y el scroll no llega a ningún lado:
+// queda pendiente y se hace recién cuando la conversación vuelve a tener tamaño. Así, al volver, está al final.
+let scrollPendiente = false;
+function scrollAlFinal() {
+  if (!mensajesEl.clientHeight) { scrollPendiente = true; return; }
+  scrollPendiente = false;
+  mensajesEl.scrollTop = mensajesEl.scrollHeight;
+}
+new ResizeObserver(() => { if (scrollPendiente && mensajesEl.clientHeight) scrollAlFinal(); }).observe(mensajesEl);
 
 // Respuestas rápidas debajo del último mensaje de Plano: un clic las manda como si las hubieras escrito.
 function ponerSugerencias(div, lista) {
@@ -490,6 +498,7 @@ function ponerSugerencias(div, lista) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "sugerencia"; b.textContent = t;
     b.onclick = () => { wrap.remove(); enviarTexto(t); };
+    botonIA(b);
     wrap.append(b);
   }
   div.after(wrap);
@@ -585,12 +594,14 @@ function esperarTurnoAjeno() {
   const burbuja = agregarMensaje("plano", "");
   const parar = mostrarPensando(burbuja);
   const id = proyecto.id;
+  setTimeout(marcarBotonesIA, 0); // recién cuando esperandoAjeno ya tiene valor
   esperandoAjeno = setInterval(async () => {
     try {
       const lista = await (await fetch("/api/proyectos")).json();
       if (lista.find((p) => p.id === id)?.trabajando) return;
     } catch { return; }
     clearInterval(esperandoAjeno); esperandoAjeno = null; if (parar) parar();
+    marcarBotonesIA();
     if (proyecto?.id === id && !enviando) abrirProyecto(id);
   }, 3000);
 }
@@ -853,8 +864,22 @@ async function detener() {
   $("#enviar").disabled = true;
   try { await fetch(`/api/proyectos/${proyecto.id}/detener`, { method: "POST" }); } catch {}
 }
+// Botones que arrancan un turno de la IA (o que no tiene sentido tocar mientras hay uno). Mientras Plano responde se ven
+// esperando, con el motivo en el tooltip, y se habilitan solos al terminar: nunca un botón muerto sin explicación.
+const iaOcupada = () => enviando || Boolean(esperandoAjeno);
+function botonIA(b) { b.dataset.ia = "1"; marcarBotonIA(b); return b; }
+function marcarBotonIA(b) {
+  const ocupado = iaOcupada();
+  b.disabled = ocupado;
+  b.classList.toggle("btn--esperando", ocupado);
+  if (ocupado) { if (b.dataset.tituloPrevio === undefined) b.dataset.tituloPrevio = b.title || ""; b.title = t("Plano está respondiendo. Cuando termine, este botón se habilita solo."); }
+  else if (b.dataset.tituloPrevio !== undefined) { b.title = b.dataset.tituloPrevio; delete b.dataset.tituloPrevio; }
+}
+function marcarBotonesIA() { document.querySelectorAll("button[data-ia]").forEach(marcarBotonIA); document.body.classList.toggle("ia-ocupada", iaOcupada()); }
+
 async function correrTurno(url, body, enviado = null) {
   enviando = true;
+  marcarBotonesIA();
   botonEnviar("detener");
   const burbuja = agregarMensaje("plano", "");
   let acumulado = "";
@@ -911,6 +936,7 @@ async function correrTurno(url, body, enviado = null) {
     if (!acumulado.trim()) burbuja.remove();
     else { burbuja.dataset.texto = acumulado; ponerHora(burbuja, Date.now()); }
     enviando = false;
+    marcarBotonesIA();
     botonEnviar("enviar");
     refrescarAcciones();
     terminarGeneracion();
@@ -1096,7 +1122,7 @@ function renderRoadmap(versiones, resaltarId) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "btn btn--primario"; b.textContent = t("Armar el roadmap");
     b.style.marginTop = "14px";
-    b.onclick = () => derivarRoadmap();
+    b.onclick = () => derivarRoadmap(); botonIA(b);
     v.append(b);
     wrap.append(v);
     return wrap;
@@ -1170,7 +1196,7 @@ function renderRoadmap(versiones, resaltarId) {
       if (estadoV === "siguiente" && (v.pantallas || []).length) {
         const b = document.createElement("button");
         b.type = "button"; b.className = "btn btn--primario btn--chico"; b.textContent = t("Prototipar esta versión");
-        b.onclick = () => iniciarPrototipo(v);
+        b.onclick = () => iniciarPrototipo(v); botonIA(b);
         pie.append(b);
       } else if (estadoV === "en-curso") {
         const b = document.createElement("button");
@@ -1364,7 +1390,7 @@ function renderPrototipo(resaltarId) {
     const r = document.createElement("button"); r.type = "button"; r.className = "btn btn--chico btn--primario"; r.textContent = t("Restaurar la versión {n}", { n: viendoVersion.n }); r.onclick = () => restaurarVersion(actual.id, viendoVersion.n); acc.append(r);
     wrap.append(visor); requestAnimationFrame(() => ajustarMarco(visor)); return wrap;
   }
-  const btn = (texto, clase, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--chico " + clase; b.textContent = texto; b.onclick = fn; b.disabled = enviando || enCurso; acc.append(b); return b; };
+  const btn = (texto, clase, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--chico " + clase; b.textContent = texto; b.onclick = fn; botonIA(b); acc.append(b); return b; };
   if (est.estado === "pendiente") btn(enCurso ? "Generando…" : "Generar esta pantalla", "btn--primario", () => generarPantalla(actual.id));
   if (est.estado === "generada" || est.estado === "devuelta") {
     btn(t("Aprobar"), "btn--primario", () => aprobar(actual.id));
@@ -1626,14 +1652,14 @@ function renderSiguiente() {
   if (sinIdentidad) { paso = t("Entrevista"); texto = t("Contale a Plano qué querés construir."); }
   else if (faltan.length && !versiones) { paso = t("Entrevista"); texto = t("La entrevista sigue: todavía no hay {q} registradas. Contá cómo se usa y qué maneja.", { q: faltan.join(` ${t("ni")} `) }); }
   else if (preguntas) { paso = t("Entrevista"); texto = preguntas === 1 ? t("Queda 1 pregunta abierta. Siguiente: cerrarla y armar el roadmap.") : t("Quedan {n} preguntas abiertas. Siguiente: cerrarlas y armar el roadmap.", { n: preguntas }); }
-  else if (!versiones) { paso = t("Entrevista"); texto = t("El Plano está cerrado. Siguiente: armar el roadmap, las versiones en que se construye."); accion = [t("Armar el roadmap"), derivarRoadmap]; }
+  else if (!versiones) { paso = t("Entrevista"); texto = t("El Plano está cerrado. Siguiente: armar el roadmap, las versiones en que se construye."); accion = [t("Armar el roadmap"), derivarRoadmap, true]; }
   else {
     const v = versionEnCurso();
     const entradas = plano.prototipo || [];
     if (!v || !entradas.length) {
       const primera = [...(plano.roadmap || [])].sort((a, b) => (a.orden || 99) - (b.orden || 99))[0];
       paso = t("Roadmap"); texto = t("{n} versiones. Siguiente: el prototipo de la {v}, solo con sus pantallas.", { n: versiones, v: primera?.id || "v1" });
-      if (primera?.pantallas?.length) accion = [t("Prototipar la {v}", { v: primera.id }), () => iniciarPrototipo(primera)];
+      if (primera?.pantallas?.length) accion = [t("Prototipar la {v}", { v: primera.id }), () => iniciarPrototipo(primera), true];
     } else {
       const estados = new Map(entradas.map((p) => [p.id, p]));
       const ids = v.pantallas || [];
@@ -1646,8 +1672,8 @@ function renderSiguiente() {
       const irA = (id) => () => { pantallaActiva = id; pestanaActiva = "prototipo"; mostrandoChat = false; renderVista(); };
       const pendientes = (revisiones[v.id] || []).length;
       const cambiada = (revisiones[v.id] || []).find((x) => x.tipo === "congelada");
-      if (cambiada) { texto = t("«{p}» está aprobada pero sus elementos cambiaron en el Plano. Siguiente: regenerarla con los elementos nuevos.", { p: titulo(cambiada.id) }); accion = [t("Regenerar"), () => { pantallaActiva = cambiada.id; revisarPantalla(cambiada.id, "Los elementos de la pantalla cambiaron en el Plano. Regenerala con la lista actual de elementos, manteniendo lo demás como estaba aprobado."); }]; }
-      else if (aprobadas === ids.length && pendientes) { texto = t("Las {n} pantallas de la {v} están aprobadas. Antes de construir: {k} por resolver en el Plano.", { n: ids.length, v: v.id, k: pendientes }); accion = [t("Resolverlo con el agente"), () => resolverVersion(v)]; }
+      if (cambiada) { texto = t("«{p}» está aprobada pero sus elementos cambiaron en el Plano. Siguiente: regenerarla con los elementos nuevos.", { p: titulo(cambiada.id) }); accion = [t("Regenerar"), () => { pantallaActiva = cambiada.id; revisarPantalla(cambiada.id, "Los elementos de la pantalla cambiaron en el Plano. Regenerala con la lista actual de elementos, manteniendo lo demás como estaba aprobado."); }, true]; }
+      else if (aprobadas === ids.length && pendientes) { texto = t("Las {n} pantallas de la {v} están aprobadas. Antes de construir: {k} por resolver en el Plano.", { n: ids.length, v: v.id, k: pendientes }); accion = [t("Resolverlo con el agente"), () => resolverVersion(v), true]; }
       else if (aprobadas === ids.length && construccion?.version === v.id) {
         const r = resumenConstruccion(construccion);
         paso = t("Construcción {v}", { v: v.id });
@@ -1660,13 +1686,13 @@ function renderSiguiente() {
       }
       else if (aprobadas === ids.length) { texto = t("Las {n} pantallas de la {v} están aprobadas y la revisión no encontró huecos. Siguiente: preparar la construcción.", { n: ids.length, v: v.id }); accion = [t("Preparar la construcción de la {v}", { v: v.id }), () => prepararConstruccion(v.id)]; }
       else if (revisar) { texto = t("{a} de {n} aprobadas. Siguiente: revisar «{p}».", { a: aprobadas, n: ids.length, p: titulo(revisar) }); accion = [t("Revisar"), irA(revisar)]; }
-      else if (devuelta) { texto = t("«{p}» está devuelta. Siguiente: pedir la corrección.", { p: titulo(devuelta) }); accion = [t("Pedir la corrección"), () => revisarPantalla(devuelta, estados.get(devuelta)?.comentario)]; }
-      else if (pendiente) { texto = t("{a} de {n} aprobadas. Siguiente: generar «{p}».", { a: aprobadas, n: ids.length, p: titulo(pendiente) }); accion = [t("Generar"), () => { pantallaActiva = pendiente; generarPantalla(pendiente); }]; }
+      else if (devuelta) { texto = t("«{p}» está devuelta. Siguiente: pedir la corrección.", { p: titulo(devuelta) }); accion = [t("Pedir la corrección"), () => revisarPantalla(devuelta, estados.get(devuelta)?.comentario), true]; }
+      else if (pendiente) { texto = t("{a} de {n} aprobadas. Siguiente: generar «{p}».", { a: aprobadas, n: ids.length, p: titulo(pendiente) }); accion = [t("Generar"), () => { pantallaActiva = pendiente; generarPantalla(pendiente); }, true]; }
       else texto = t("{a} de {n} aprobadas.", { a: aprobadas, n: ids.length });
     }
   }
   el.innerHTML = `<span class="siguiente__paso">${esc(paso)}</span><span class="siguiente__texto">${esc(texto)}</span>`;
-  if (accion) { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--primario btn--chico"; b.textContent = accion[0]; b.onclick = accion[1]; el.append(b); }
+  if (accion) { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--primario btn--chico"; b.textContent = accion[0]; b.onclick = accion[1]; if (accion[2]) botonIA(b); el.append(b); }
 }
 
 // ---------- diagrama de entidades ----------
@@ -2009,7 +2035,7 @@ function abrirDetalle(coleccion, it) {
   const resp = $("#detalle-respuesta"), btnResp = $("#detalle-responder"), ta = $("#detalle-respuesta-texto");
   resp.hidden = true; ta.value = ""; ta.style.height = "";
   btnResp.hidden = coleccion !== "preguntas";
-  btnResp.onclick = () => { resp.hidden = false; btnResp.hidden = true; ta.focus(); };
+  btnResp.onclick = () => { resp.hidden = false; btnResp.hidden = true; ta.focus(); }; botonIA(btnResp);
   ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
   ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); resp.requestSubmit(); } };
   resp.onsubmit = (e) => {
