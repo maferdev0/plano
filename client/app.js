@@ -68,6 +68,7 @@ async function arrancar() {
   const q = new URLSearchParams(location.search);
   if (q.get("p")) await abrirProyecto(q.get("p"));
   else if (q.has("uso")) await mostrarUso(q.get("uso"));
+  else if (q.has("config")) await mostrarConfig(q.get("config"));
   else await mostrarProyectos();
 }
 
@@ -86,7 +87,7 @@ async function mostrarProyectos() {
   refrescoInicio = setInterval(() => { if (!$("#vista-proyectos").hidden && !document.hidden) mostrarProyectos(); else clearInterval(refrescoInicio); }, 5000);
   ponerProyectoEnBarra(null);
   $("#vista-entrevista").hidden = true;
-  $("#vista-uso").hidden = true;
+  $("#vista-uso").hidden = true; $("#vista-config").hidden = true;
   $("#vista-proyectos").hidden = false;
   marcarLateral("inicio");
   $("#saludo").textContent = t("Hola {usuario}", { usuario: config.usuario });
@@ -220,8 +221,47 @@ function renderIdiomas() {
   cont.innerHTML = [["sistema", t("Sistema")], ...Object.entries(IDIOMAS)].map(([v, tx]) => `<button type="button" class="segmento ${v === actual ? "segmento--activo" : ""}" data-idioma="${v}">${tx}</button>`).join("");
   cont.querySelectorAll(".segmento").forEach((b) => { b.onclick = () => { localStorage.setItem("plano.idioma", b.dataset.idioma); location.reload(); }; });
 }
-const dialogoConfig = $("#dialogo-config");
-$("#abrir-config").onclick = () => { renderTemas(); renderModos(); renderIdiomas(); renderCuenta(); renderAvisos(); dialogoConfig.showModal(); };
+// ---------- configuración ----------
+// Es una pantalla de la app, con URL (?config=sección): secciones a la izquierda, buscador que filtra las filas de todas
+// las secciones, y cada campo se guarda solo al cambiarlo (la clave, con su botón: pegar una clave es un acto deliberado).
+const SECCIONES_CONFIG = ["apariencia", "avisos", "cuenta", "modelos", "acerca"];
+let seccionConfig = "apariencia";
+async function mostrarConfig(seccion) {
+  proyecto = null;
+  ponerProyectoEnBarra(null, t("Configuración"));
+  marcarLateral("config");
+  cargarLateralProyectos();
+  $("#vista-entrevista").hidden = true; $("#vista-proyectos").hidden = true; $("#vista-uso").hidden = true;
+  $("#vista-config").hidden = false;
+  renderTemas(); renderModos(); renderIdiomas(); renderCuenta(); renderAvisos();
+  $("#config-buscar").value = ""; $("#config-buscar").placeholder = t("Buscar");
+  irASeccionConfig(SECCIONES_CONFIG.includes(seccion) ? seccion : seccionConfig, false);
+}
+function irASeccionConfig(seccion, empujar = true) {
+  seccionConfig = seccion;
+  if (empujar) history.replaceState({}, "", "?config=" + seccion);
+  $$(".config__nav-item").forEach((b) => b.classList.toggle("config__nav-item--activo", b.dataset.seccion === seccion));
+  $$(".config__seccion").forEach((sec) => { sec.hidden = sec.dataset.seccion !== seccion; sec.querySelectorAll(".config__fila").forEach((f) => { f.hidden = false; }); });
+  $("#config-sin-resultados").hidden = true;
+  $("#vista-config").scrollTop = 0;
+}
+function buscarEnConfig(texto) {
+  const q = texto.trim().toLowerCase();
+  if (!q) return irASeccionConfig(seccionConfig, false);
+  let total = 0;
+  $$(".config__seccion").forEach((sec) => {
+    let hay = 0;
+    sec.querySelectorAll(".config__fila").forEach((f) => { const ok = f.textContent.toLowerCase().includes(q); f.hidden = !ok; if (ok) hay++; });
+    sec.hidden = !hay; total += hay;
+    $(`.config__nav-item[data-seccion="${sec.dataset.seccion}"]`).classList.toggle("config__nav-item--con-resultados", hay > 0);
+  });
+  $$(".config__nav-item").forEach((b) => b.classList.remove("config__nav-item--activo"));
+  $("#config-sin-resultados").hidden = total > 0;
+}
+$$(".config__nav-item").forEach((b) => { b.onclick = () => { $("#config-buscar").value = ""; $$(".config__nav-item").forEach((x) => x.classList.remove("config__nav-item--con-resultados")); irASeccionConfig(b.dataset.seccion); }; });
+$("#config-buscar").addEventListener("input", (e) => buscarEnConfig(e.target.value));
+$("#config-buscar").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; buscarEnConfig(""); } });
+$("#abrir-config").onclick = () => { history.pushState({}, "", "?config=" + seccionConfig); mostrarConfig(seccionConfig); };
 // cuenta y modelos: se leen y se guardan en el servidor (data/config.json); la clave nunca viaja entera de vuelta
 function renderCuenta() {
   const f = $("#form-config");
@@ -236,25 +276,47 @@ function renderCuenta() {
     for (const [id, m] of Object.entries(lista)) { const o = document.createElement("option"); o.value = id; o.textContent = m.nota ? `${m.nombre} · ${t(m.nota)}` : m.nombre; o.selected = id === actual; sel.append(o); }
   }
   f.elements.compactar.value = config.compactar;
-  $("#config-guardado").hidden = true; $("#config-error").hidden = true;
-  $("#config-version").innerHTML = `Plano ${esc(config.version)} · ${t("Nada se guarda en ninguna base de datos: cada proyecto vive en su carpeta y esta configuración en")} <code>${esc(config.rutaConfig || "data/config.json")}</code>.`;
+  $("#config-version").textContent = `Plano ${config.version}${window.plano?.escritorio ? ` · ${t("aplicación de escritorio")}` : ""}`;
+  $("#config-ruta").textContent = config.rutaConfig || "data/config.json";
+  renderActualizacion();
 }
-$("#config-ver-clave").onclick = (e) => { const i = $("#form-config").elements.claveApi; i.type = i.type === "password" ? "text" : "password"; e.currentTarget.textContent = i.type === "password" ? t("Ver") : t("Ocultar"); };
-$("#form-config").onsubmit = async (e) => {
-  e.preventDefault();
-  const f = e.currentTarget;
-  const cuerpo = { usuario: f.elements.usuario.value, modelo: f.elements.modelo.value, modeloPrototipo: f.elements.modeloPrototipo.value, compactar: Number(f.elements.compactar.value) };
-  if (f.elements.claveApi.value.trim()) cuerpo.claveApi = f.elements.claveApi.value.trim();
-  const r = await fetch("/api/config", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+let actualizacionLista = null; // versión descargada por la app de escritorio, lista para reiniciar
+function renderActualizacion() {
+  const cont = $("#config-actualizar"); if (!cont) return;
+  cont.innerHTML = "";
+  if (!actualizacionLista) { cont.innerHTML = window.plano?.escritorio ? `<span class="config__estado config__estado--quieto">${t("Se actualiza sola al abrir.")}</span>` : ""; return; }
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--primario btn--chico";
+  b.textContent = t("Reiniciar para actualizar a {v}", { v: actualizacionLista });
+  b.onclick = () => window.plano.reiniciarParaActualizar();
+  cont.append(b);
+}
+function mostrarEstadoConfig(campo, texto, error = false) {
+  const el = $(`.config__estado[data-estado="${campo}"]`); if (!el) return;
+  el.textContent = texto; el.classList.toggle("config__estado--error", error);
+  if (!error) { clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ""; }, 1800); }
+}
+async function guardarConfig(campo, valor) {
+  const r = await fetch("/api/config", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ [campo]: valor }) });
   const json = await r.json();
-  if (!r.ok) { $("#config-error").textContent = json.error || t("No se pudo guardar."); $("#config-error").hidden = false; return; }
-  config = json; renderCuenta();
-  $("#config-guardado").hidden = false; setTimeout(() => { $("#config-guardado").hidden = true; }, 1500);
+  if (!r.ok) { mostrarEstadoConfig(campo, json.error || t("No se pudo guardar."), true); return false; }
+  config = json;
+  mostrarEstadoConfig(campo, t("Guardado"));
   $("#barra-estado").textContent = !config.claveConfigurada ? t("Falta la clave de API: cargala en Configuración") : config.simulado ? t("modo simulado") : "";
-  if (!proyecto) $("#saludo").textContent = t("Hola {usuario}, ¿qué querés construir?", { usuario: config.usuario });
-};
-$("#config-cerrar").onclick = () => dialogoConfig.close();
-dialogoConfig.addEventListener("click", (e) => { if (e.target === dialogoConfig) dialogoConfig.close(); });
+  $("#lateral-usuario").textContent = config.usuario && config.usuario !== "vos" ? config.usuario : "";
+  return true;
+}
+{
+  const f = $("#form-config");
+  f.onsubmit = (e) => e.preventDefault();
+  f.elements.usuario.addEventListener("change", (e) => guardarConfig("usuario", e.target.value));
+  f.elements.modelo.addEventListener("change", (e) => guardarConfig("modelo", e.target.value));
+  f.elements.modeloPrototipo.addEventListener("change", (e) => guardarConfig("modeloPrototipo", e.target.value));
+  f.elements.compactar.addEventListener("change", (e) => guardarConfig("compactar", Number(e.target.value)));
+  const guardarClave = async () => { const v = f.elements.claveApi.value.trim(); if (!v) return; if (await guardarConfig("claveApi", v)) renderCuenta(); };
+  $("#config-guardar-clave").onclick = guardarClave;
+  f.elements.claveApi.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); guardarClave(); } });
+  $("#config-ver-clave").onclick = (e) => { const i = f.elements.claveApi; i.type = i.type === "password" ? "text" : "password"; e.currentTarget.textContent = i.type === "password" ? t("Ver") : t("Ocultar"); };
+}
 
 const dialogoNuevo = $("#dialogo-nuevo");
 $("#tipos-app").querySelectorAll(".segmento").forEach((b) => { b.onclick = () => { $("#tipos-app").querySelectorAll(".segmento").forEach((x) => x.classList.toggle("segmento--activo", x === b)); $("#form-nuevo").elements.tipo_app.value = b.dataset.tipo; $("#tipo-app-nota").textContent = t(b.dataset.nota); }; });
@@ -344,7 +406,7 @@ $("#explorador-cancelar").onclick = () => explorador.close();
 $("#explorador-elegir").onclick = () => { if (exploradorActual?.ruta && destinoCarpeta) destinoCarpeta.value = exploradorActual.ruta; explorador.close(); };
 
 $("#volver").addEventListener("click", (e) => { e.preventDefault(); history.pushState({}, "", "/"); mostrarProyectos(); });
-window.addEventListener("popstate", () => { const q = new URLSearchParams(location.search); q.get("p") ? abrirProyecto(q.get("p")) : q.has("uso") ? mostrarUso(q.get("uso")) : mostrarProyectos(); });
+window.addEventListener("popstate", () => { const q = new URLSearchParams(location.search); q.get("p") ? abrirProyecto(q.get("p")) : q.has("uso") ? mostrarUso(q.get("uso")) : q.has("config") ? mostrarConfig(q.get("config")) : mostrarProyectos(); });
 $("#abrir-uso").onclick = () => { history.pushState({}, "", "?uso="); mostrarUso(""); };
 
 // ---------- pantalla de trabajo ----------
@@ -363,7 +425,7 @@ async function abrirProyecto(id) {
   marcarLateral(null, proyecto.id);
   cargarLateralProyectos();
   $("#vista-proyectos").hidden = true;
-  $("#vista-uso").hidden = true;
+  $("#vista-uso").hidden = true; $("#vista-config").hidden = true;
   $("#vista-entrevista").hidden = false;
 
   const caja = $("#mensajes");
@@ -935,6 +997,8 @@ function renderContenido(resaltarId) {
   const cont = $("#contenido-plano");
   cont.innerHTML = "";
   const clave = pestanaActiva;
+  // el prototipo ocupa la altura disponible: la lista de pantallas scrollea sola y el visor con sus botones queda fijo
+  cont.classList.toggle("plano__contenido--fijo", clave === "prototipo" && !(modoProto === "lienzo" && (plano.prototipo || []).length && !resaltarId));
   if (clave === "identidad") {
     const id = plano.identidad || {};
     if (!cantidad("identidad")) return cont.append(vacio(clave));
@@ -2114,7 +2178,7 @@ async function mostrarUso(idProyecto) {
   marcarLateral("uso");
   cargarLateralProyectos();
   $("#vista-entrevista").hidden = true;
-  $("#vista-proyectos").hidden = true;
+  $("#vista-proyectos").hidden = true; $("#vista-config").hidden = true;
   $("#vista-uso").hidden = false;
   usoDatos = await (await fetch("/api/uso")).json();
   const sel = $("#uso-proyecto");
@@ -2615,6 +2679,7 @@ function prepararEscritorio() {
   avisarTemaAlEscritorio();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", avisarTemaAlEscritorio);
   window.plano.alActualizar?.(({ version }) => {
+    actualizacionLista = version; renderActualizacion();
     const e = $("#barra-estado");
     e.textContent = t("Plano {v} está listo: reiniciar para actualizar", { v: version });
     e.style.cursor = "pointer";
@@ -2692,13 +2757,15 @@ function renderAvisos() {
   const nota = $("#avisos-nota");
   if (!avisosPosibles()) { nota.textContent = t("Este navegador no permite avisos de escritorio."); return; }
   for (const [tipo, texto] of Object.entries(TIPOS_AVISO())) {
-    const l = document.createElement("label"); l.className = "avisos__item";
-    const c = document.createElement("input"); c.type = "checkbox"; c.checked = Boolean(avisos[tipo]);
+    const fila = document.createElement("label"); fila.className = "config__fila config__fila--switch";
+    const c = document.createElement("input"); c.type = "checkbox"; c.className = "switch__input"; c.checked = Boolean(avisos[tipo]);
     c.onchange = async () => {
       if (c.checked && Notification.permission === "default") await Notification.requestPermission();
       avisos[tipo] = c.checked; localStorage.setItem("plano.avisos", JSON.stringify(avisos)); renderAvisos();
     };
-    l.append(c, document.createTextNode(" " + texto)); cont.append(l);
+    const sw = document.createElement("span"); sw.className = "switch"; sw.append(c, Object.assign(document.createElement("i"), { className: "switch__pista" }));
+    const tx = document.createElement("div"); tx.className = "config__texto"; tx.innerHTML = `<strong>${esc(texto)}</strong>`;
+    fila.append(tx, sw); cont.append(fila);
   }
   nota.textContent = Notification.permission === "denied" ? t("Los avisos están bloqueados para este sitio en el navegador. Permitilos en la configuración del sitio para recibirlos.") : t("Solo avisa cuando no estás mirando Plano. Hacer clic en el aviso abre lo que pasó.");
 }
