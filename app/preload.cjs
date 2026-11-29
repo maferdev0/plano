@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld("plano", {
   abrirExterno: (url) => ipcRenderer.send("plano:abrir-externo", String(url)),
   elegirCarpeta: () => ipcRenderer.invoke("plano:elegir-carpeta"),
   reiniciarParaActualizar: () => ipcRenderer.send("plano:reiniciar-para-actualizar"),
+  mostrar: () => ipcRenderer.send("plano:mostrar"),
   alActualizar: (fn) => { ipcRenderer.on("plano:actualizacion", (_e, datos) => fn(datos)); },
 });
