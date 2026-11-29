@@ -135,6 +135,7 @@ ipcMain.handle("plano:info", () => ({ escritorio: true, version: VERSION, plataf
 ipcMain.on("plano:tema", (_e, { oscuro }) => { if (ventana && process.platform !== "darwin") { try { ventana.setTitleBarOverlay(overlay(Boolean(oscuro))); } catch {} } });
 ipcMain.on("plano:abrir-externo", (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on("plano:reiniciar-para-actualizar", () => { saliendo = true; actualizador?.quitAndInstall(); });
+ipcMain.on("plano:mostrar", mostrar); // un clic en un aviso trae la ventana aunque esté en la bandeja
 ipcMain.handle("plano:elegir-carpeta", async () => {
   const r = await dialog.showOpenDialog(ventana, { properties: ["openDirectory", "createDirectory"], title: "Elegí la carpeta del proyecto" });
   return r.canceled ? null : r.filePaths[0];

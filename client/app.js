@@ -220,7 +220,7 @@ function renderIdiomas() {
   cont.querySelectorAll(".segmento").forEach((b) => { b.onclick = () => { localStorage.setItem("plano.idioma", b.dataset.idioma); location.reload(); }; });
 }
 const dialogoConfig = $("#dialogo-config");
-$("#abrir-config").onclick = () => { renderTemas(); renderModos(); renderIdiomas(); renderCuenta(); dialogoConfig.showModal(); };
+$("#abrir-config").onclick = () => { renderTemas(); renderModos(); renderIdiomas(); renderCuenta(); renderAvisos(); dialogoConfig.showModal(); };
 // cuenta y modelos: se leen y se guardan en el servidor (data/config.json); la clave nunca viaja entera de vuelta
 function renderCuenta() {
   const f = $("#form-config");
@@ -355,7 +355,7 @@ async function abrirProyecto(id) {
   plano = datos.plano;
   roadmapUso = datos.roadmapUso || null;
   construible = datos.construible || null;
-  construccion = null; tareaActiva = null;
+  construccion = null; tareaActiva = null; paraPersonaVistas = null; paradoAvisado = null;
   if (datos.construccion) cargarConstruccion();
   cargarRevisiones();
   ponerProyectoEnBarra(proyecto);
@@ -823,7 +823,7 @@ async function correrTurno(url, body, enviado = null) {
         }
         if (generando) { generando.estado = datos.texto === "Pensando…" ? generando.estado : datos.texto; const g = document.querySelector(".proto__generando .pensando__estado"); if (g) g.textContent = generando.estado; }
       } else if (evento === "tarjeta") { if (datos.accion === "construccion") cargarConstruccion(); else aplicarTarjeta(datos); }
-      else if (evento === "fin") { burbuja.querySelector(".msg__estado")?.remove(); if (typeof datos.texto === "string" && datos.texto.trim()) { burbuja.innerHTML = markdown(datos.texto); burbuja.dataset.texto = datos.texto; } ponerSugerencias(burbuja, datos.sugerencias); if (datos.turno) { const u = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1); if (u) u.dataset.turno = datos.turno; } plano = datos.plano; if (datos.roadmapUso) roadmapUso = datos.roadmapUso; cargarRevisiones(); renderPestanas(); renderContenido(); renderSiguiente(); if (datos.uso) { const ult = [...mensajesEl.querySelectorAll(".msg--plano")].at(-1); if (ult) ponerCosto(ult, datos.uso); } if (datos.vacio) agregarMensaje("error", t("La IA terminó sin escribir nada. Podés reintentar.")); }
+      else if (evento === "fin") { burbuja.querySelector(".msg__estado")?.remove(); if (typeof datos.texto === "string" && datos.texto.trim()) { burbuja.innerHTML = markdown(datos.texto); burbuja.dataset.texto = datos.texto; } ponerSugerencias(burbuja, datos.sugerencias); if (datos.turno) { const u = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1); if (u) u.dataset.turno = datos.turno; } plano = datos.plano; if (datos.roadmapUso) roadmapUso = datos.roadmapUso; cargarRevisiones(); renderPestanas(); renderContenido(); renderSiguiente(); if (datos.uso) { const ult = [...mensajesEl.querySelectorAll(".msg--plano")].at(-1); if (ult) ponerCosto(ult, datos.uso); } if (datos.vacio) agregarMensaje("error", t("La IA terminó sin escribir nada. Podés reintentar.")); avisarFinDeTurno(datos); }
       else if (evento === "error") {
         const ult = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1);
         if (datos.pendiente && ult) marcarFallido(ult, datos.mensaje, () => reintentar());
@@ -2285,6 +2285,7 @@ async function cargarConstruccion() {
     const antes = JSON.stringify([construccion, construccionActividad]), hadTab = Boolean(construccion);
     construccion = json.tablero || null; construible = json.construible || null;
     construccionActividad = json.actividad || null; construccionResumen = json.resumen || null;
+    avisarConstruccion(json.resumen, json.tablero);
     if (JSON.stringify([construccion, construccionActividad]) !== antes && !document.activeElement?.classList.contains("constr__url")) {
       if (Boolean(construccion) !== hadTab) renderPestanas();
       else renderPestanas();
@@ -2522,6 +2523,7 @@ function marcarLateral(seccion, idProyecto = null) {
 }
 let proyectosRecientes = [];
 function renderLateralProyectos(lista) {
+  avisarProyectosQueTerminaron(lista);
   proyectosRecientes = lista;
   const ul = $("#lateral-proyectos");
   ul.innerHTML = "";
@@ -2575,4 +2577,77 @@ function prepararEscritorio() {
     if (url.startsWith(location.origin)) return;
     e.preventDefault(); window.plano.abrirExterno(url);
   });
+}
+
+// ---------- avisos de escritorio ----------
+// Plano avisa solo cuando no lo estás mirando (otra ventana, otra pestaña, la app en la bandeja). Qué avisa se elige en
+// Configuración y queda en este navegador o esta instalación. Hacer clic en el aviso trae Plano y abre lo que pasó.
+const TIPOS_AVISO = () => ({
+  pantalla: t("Cuando termina una pantalla del prototipo"),
+  respuesta: t("Cuando el agente responde en la conversación"),
+  construccion: t("Cuando una tarea de la construcción espera tu aprobación"),
+  parado: t("Cuando el agente de código se detiene"),
+});
+const AVISOS_POR_DEFECTO = { pantalla: true, respuesta: true, construccion: true, parado: true };
+let avisos = (() => { try { return { ...AVISOS_POR_DEFECTO, ...JSON.parse(localStorage.getItem("plano.avisos") || "{}") }; } catch { return { ...AVISOS_POR_DEFECTO }; } })();
+const avisosPosibles = () => "Notification" in window;
+const mirando = () => !document.hidden && document.hasFocus();
+function notificar(tipo, titulo, cuerpo, alClic) {
+  if (!avisosPosibles() || !avisos[tipo] || mirando() || Notification.permission !== "granted") return;
+  try {
+    const n = new Notification(titulo, { body: cuerpo || "", icon: "/iconos/icono-192.png", tag: `plano-${tipo}-${Date.now()}` });
+    n.onclick = () => { window.focus(); try { window.plano?.mostrar?.(); } catch {} try { alClic?.(); } catch {} n.close(); };
+  } catch {}
+}
+const irAlProyecto = (id, despues) => { const seguir = () => { if (despues) setTimeout(despues, 300); }; if (proyecto?.id === id) return seguir(); history.pushState({}, "", `?p=${id}`); abrirProyecto(id).then(seguir); };
+function avisarFinDeTurno(datos) {
+  if (!proyecto) return;
+  const tipo = datos.uso?.tipo;
+  if (tipo === "prototipo" || tipo === "revision") {
+    const p = (plano?.pantallas || []).find((x) => x.id === datos.uso.pantalla);
+    const id = proyecto.id, pid = p?.id;
+    notificar("pantalla", t("«{p}» está lista para revisar", { p: p?.titulo || datos.uso.pantalla || t("Pantalla") }), proyecto.nombre, () => irAlProyecto(id, () => { pestanaActiva = "prototipo"; if (pid) pantallaActiva = pid; mostrandoChat = false; renderVista(); }));
+  } else {
+    const id = proyecto.id;
+    notificar("respuesta", t("{p}: el agente respondió", { p: proyecto.nombre }), recortar(String(datos.texto || "").replace(/\s+/g, " "), 140), () => irAlProyecto(id));
+  }
+}
+let paraPersonaVistas = null, paradoAvisado = null; // null = todavía no se miró este proyecto: lo que ya estaba así al abrirlo no avisa
+function avisarConstruccion(resumen, tablero) {
+  if (!resumen || !tablero || !proyecto) return;
+  const ahora = new Set([...(resumen.paraPersona || []), ...(resumen.esperandoPersona || [])]);
+  if (paraPersonaVistas) {
+    const id = proyecto.id;
+    for (const tid of ahora) if (!paraPersonaVistas.has(tid)) {
+      const tarea = tablero.tareas.find((x) => x.id === tid);
+      notificar("construccion", t("«{t}» espera tu aprobación", { t: tarea?.titulo || tid }), t("Pasó la verificación de Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; tareaActiva = tid; mostrandoChat = false; renderVista(); }));
+    }
+  }
+  paraPersonaVistas = ahora;
+  const parado = (resumen.libres || []).length && !(resumen.enCurso || []).length && resumen.ultimoAgente && Date.now() - new Date(resumen.ultimoAgente).getTime() > 120000 && !resumen.terminada;
+  if (paradoAvisado === null) { paradoAvisado = Boolean(parado); return; }
+  if (parado && !paradoAvisado) { const id = proyecto.id; notificar("parado", t("{p}: el agente de código se detuvo", { p: proyecto.nombre }), t("Hay tareas listas y ninguna en curso. Decile en Claude Code: seguí con el Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; mostrandoChat = false; renderVista(); })); }
+  paradoAvisado = Boolean(parado);
+}
+let trabajandoAntes = null;
+function avisarProyectosQueTerminaron(lista) {
+  const ahora = new Map(lista.map((p) => [p.id, Boolean(p.trabajando)]));
+  if (trabajandoAntes) for (const p of lista) if (trabajandoAntes.get(p.id) && !ahora.get(p.id) && p.id !== proyecto?.id) notificar("respuesta", t("{p}: el agente terminó", { p: p.nombre }), t("Hay una respuesta nueva en la conversación."), () => irAlProyecto(p.id));
+  trabajandoAntes = ahora;
+}
+function renderAvisos() {
+  const cont = $("#avisos"); if (!cont) return;
+  cont.innerHTML = "";
+  const nota = $("#avisos-nota");
+  if (!avisosPosibles()) { nota.textContent = t("Este navegador no permite avisos de escritorio."); return; }
+  for (const [tipo, texto] of Object.entries(TIPOS_AVISO())) {
+    const l = document.createElement("label"); l.className = "avisos__item";
+    const c = document.createElement("input"); c.type = "checkbox"; c.checked = Boolean(avisos[tipo]);
+    c.onchange = async () => {
+      if (c.checked && Notification.permission === "default") await Notification.requestPermission();
+      avisos[tipo] = c.checked; localStorage.setItem("plano.avisos", JSON.stringify(avisos)); renderAvisos();
+    };
+    l.append(c, document.createTextNode(" " + texto)); cont.append(l);
+  }
+  nota.textContent = Notification.permission === "denied" ? t("Los avisos están bloqueados para este sitio en el navegador. Permitilos en la configuración del sitio para recibirlos.") : t("Solo avisa cuando no estás mirando Plano. Hacer clic en el aviso abre lo que pasó.");
 }
