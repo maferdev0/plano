@@ -323,7 +323,21 @@ body.escritorio.mac .marco-app--plegado .barra { padding-left: 84px; }
 .msg--plano .msg__costo { display: inline-block; margin-top: 8px; font-size: 11.5px; color: var(--gris-500); font-variant-numeric: tabular-nums; }
 .msg--plano ul, .msg--plano ol { margin: 0; padding-left: 22px; }
 .msg--plano li + li { margin-top: 4px; }
-.msg--plano h3 { font-size: 15px; }
+.msg--plano h1, .msg--plano h2, .msg--plano h3, .msg--plano h4, .msg--plano h5, .msg--plano h6 { font-size: 15px; font-weight: 600; margin: 0; line-height: 1.35; }
+.msg--plano h1 { font-size: 16.5px; }
+.msg--plano li > ul, .msg--plano li > ol { margin-top: 4px; }
+.msg--plano blockquote { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--gris-300); color: var(--gris-500); }
+.msg--plano hr { border: 0; border-top: 1px solid var(--gris-200); margin: 4px 0; }
+.msg--plano del { color: var(--gris-500); }
+.msg--plano img { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid var(--gris-200); }
+/* tablas: como tabla, con scroll horizontal si no entran */
+.msg--plano table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.msg--plano th, .msg--plano td { padding: 6px 12px; border-bottom: 1px solid var(--gris-200); text-align: left; vertical-align: top; white-space: nowrap; }
+.msg--plano td { white-space: normal; }
+.msg--plano th { font-weight: 600; color: var(--gris-500); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; border-bottom-color: var(--gris-300); }
+.msg--plano tr:last-child td { border-bottom: 0; }
+.msg--plano th[align="right"], .msg--plano td[align="right"] { text-align: right; }
+.msg--plano th[align="center"], .msg--plano td[align="center"] { text-align: center; }
 .msg--plano code { background: var(--codigo); padding: 1px 5px; border-radius: 4px; font-size: 0.92em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .msg--plano pre { background: var(--gris-900); color: var(--gris-100); padding: 10px 12px; border-radius: var(--radio); overflow-x: auto; margin: 0; }
 .msg--plano pre code { background: transparent; color: inherit; padding: 0; }

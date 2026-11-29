@@ -685,7 +685,8 @@ function mockCliente(proyecto) {
               return { stop_reason: "end_turn", content: [{ type: "text", text: txt }] };
             }
             turno = params.messages.filter((m) => m.role === "user" && typeof m.content === "string").length;
-            const texto = `(simulado) Entendido: "${String(ultimo.content).slice(0, 60)}".`;
+            // ECO: devuelve el mensaje entero tal cual (para probar cómo se ve el markdown en la interfaz)
+            const texto = /^ECO\b/.test(String(ultimo.content)) ? String(ultimo.content).replace(/^ECO\s*/, "") : `(simulado) Entendido: "${String(ultimo.content).slice(0, 60)}".`;
             for (const ch of texto.split(" ")) { handlers.text?.(ch + " "); await new Promise((r) => setTimeout(r, 20)); }
             return {
               stop_reason: "tool_use",
