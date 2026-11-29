@@ -10,18 +10,16 @@ Tres ideas:
 2. **Dureza ganada.** Cada ítem tiene un nivel: `duro` (cimiento; cambiarlo es caro), `blando` (puede cambiar), `supuesto` (lo asumió el agente; hay que confirmarlo) o `propuesto` (el agente lo pide; la persona lo aprueba). Un ítem se vuelve duro cuando hay cosas construidas encima. El agente nunca toca lo duro; la persona sí, con conocimiento de lo que se rompe.
 3. **La pantalla es la unidad.** La persona no revisa código: revisa pantallas, supuestos y tajadas verticales terminadas. Quince minutos por día.
 
-## Estado: tajada 4 de 6
+## Estado: tajada 5 de 6
 
 | # | Tajada | Estado |
 |---|---|---|
 | 1 | **Entrevista fundacional** — conversás con Claude y el Plano se va llenando a la vista, tarjeta por tarjeta | ✅ |
 | 2 | **El Plano legible** — diagrama de entidades dibujado desde el JSON y el **roadmap**: las versiones en que se construye el proyecto, derivadas de lo que cada cosa necesita, con verificador | ✅ |
 | 3 | **Prototipo** — por versión, pantalla por pantalla: la IA la genera con los ids del Plano, vos la ves en un marco de celular o escritorio, la aprobás o la devolvés con un comentario; aprobar congela la pantalla y sus elementos en el Plano | ✅ |
-| 4 | **Construcción** — con el prototipo aprobado, Plano deja en la carpeta del proyecto el contrato (`AGENTS.md`) y el tablero de tareas derivado de la versión; un agente de código (Claude Code u otro) construye; Plano verifica a máquina (compila, archivos, `data-plano` en la app real) y la persona aprueba pantalla por pantalla; commit por tarea aprobada; publicación según el tipo de app | ✅ |
-| 5 | **Plano como aplicación** — app de escritorio con bandeja y actualizaciones ✅, configuración en la interfaz ✅, avisos de escritorio ✅; faltan: repositorio remoto (push por tarea aprobada), entornos de prueba y producción, agente de código integrado como opción | ⏳ |
-| 6 | **Auditor** — supuestos y huérfanos entre Plano, prototipo y código; tester ciego; hooks de Claude Code enchufados | — |
-
-Las herramientas de la tajada 6 (generador de esquema Convex, verificador y hooks) ya existen en `herramientas/`, probadas en un repo aparte; falta enchufarlas a la interfaz.
+| 4 | **Construcción** — Plano escribe el contrato (`AGENTS.md`) y el tablero de tareas de la versión; un agente de código externo (Claude Code u otro) las hace una por una; Plano verifica cada tarea sola (comandos, archivos, rutas, marcas en el código) y vos aprobás o devolvés; cada aprobación es un commit | ✅ |
+| 5 | **Plano como aplicación** — app de escritorio (bandeja, inicio automático, actualización sola), tipo de app (web / escritorio / móvil) elegido al crear, avisos de escritorio, **repositorio remoto** (cada tarea aprobada se sube sola) · faltan: entornos de prueba y producción, agente de código integrado opcional | ⏳ |
+| 6 | Auditor de huérfanos, tester ciego, hooks de `herramientas/` enchufados a la interfaz | — |
 
 ## Instalar
 

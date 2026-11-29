@@ -362,6 +362,11 @@ export async function aprobarTarea(proyecto, tareaId, quien = "persona") {
   const tablero = leerConstruccion(proyecto);
   if (tablero.git !== false) t.commit = await commitAprobada(proyecto, t).catch((e) => ({ error: e.message }));
   actualizarTarea(proyecto, tareaId, { commit: t.commit });
+  // con remoto configurado, cada tarea aprobada se sube; si falla, queda anotado y no frena nada
+  if (t.commit?.hash && tablero.subir !== false) {
+    const e = await estadoRepositorio(proyecto);
+    if (e.remoto) { const sub = await subirRepositorio(proyecto); actualizarTarea(proyecto, tareaId, { commit: { ...t.commit, subida: sub } }); t.commit.subida = sub; }
+  }
   if (quien === "persona") registrar(proyecto, "persona", `aprobó «${t.titulo}»${t.commit?.hash ? ` (commit ${t.commit.hash})` : ""}`, tareaId);
   // con la última tarea aprobada, la versión queda construida en el roadmap: la siguiente versión arranca desde ahí
   const ahora = leerConstruccion(proyecto);
@@ -555,6 +560,58 @@ async function commitAprobada(proyecto, tarea) {
   if (r.codigo !== 0) return { error: r.salida.slice(-500) };
   const h = await correr("git rev-parse --short HEAD", raiz, 10000);
   return { hash: h.salida.trim(), mensaje: msg };
+}
+
+// ---------- el repositorio remoto ----------
+// El remoto es el del propio repo del proyecto (origin): Plano no guarda la URL aparte, la lee y la escribe con git.
+// La autenticación es la que ya tenga la persona (el gestor de credenciales de Git para https, sus claves para ssh).
+export async function estadoRepositorio(proyecto) {
+  const raiz = proyecto.carpeta;
+  if (!existsSync(join(raiz, ".git"))) return { git: false, remoto: null };
+  const [remoto, rama, pendientes, ultimo] = await Promise.all([
+    correr("git remote get-url origin", raiz, 10000),
+    correr("git rev-parse --abbrev-ref HEAD", raiz, 10000),
+    correr("git rev-list --count @{u}..HEAD", raiz, 10000),
+    correr("git log -1 --format=%cI", raiz, 10000),
+  ]);
+  const url = remoto.codigo === 0 ? remoto.salida.trim() : null;
+  return {
+    git: true,
+    remoto: url,
+    web: url ? urlWeb(url) : null,
+    rama: rama.codigo === 0 ? rama.salida.trim() : null,
+    pendientes: pendientes.codigo === 0 ? Number(pendientes.salida.trim()) || 0 : null, // null: la rama todavía no se subió nunca
+    ultimoCommit: ultimo.codigo === 0 ? ultimo.salida.trim() : null,
+  };
+}
+const urlWeb = (url) => { const m = url.match(/^(?:https?:\/\/|git@)([^/:]+)[/:](.+?)(?:\.git)?$/); return m ? `https://${m[1]}/${m[2]}` : null; };
+export async function configurarRepositorio(proyecto, url) {
+  const raiz = proyecto.carpeta;
+  url = String(url || "").trim();
+  if (url && !/^(https?:\/\/[^\s]+|git@[^\s:]+:[^\s]+)$/.test(url)) throw new Error("Esa URL no parece la de un repositorio git (https://… o git@…).");
+  const hay = await correr("git --version", raiz, 10000);
+  if (hay.codigo !== 0) throw new Error("git no está instalado en esta computadora.");
+  if (!existsSync(join(raiz, ".git"))) await correr("git init", raiz, 20000);
+  if (!url) { await correr("git remote remove origin", raiz, 10000); registrar(proyecto, "persona", "quitó el repositorio remoto"); return estadoRepositorio(proyecto); }
+  const existe = (await correr("git remote get-url origin", raiz, 10000)).codigo === 0;
+  const r = await correr(`git remote ${existe ? "set-url" : "add"} origin "${url.replace(/"/g, "")}"`, raiz, 10000);
+  if (r.codigo !== 0) throw new Error(r.salida.slice(-300));
+  registrar(proyecto, "persona", `conectó el repositorio remoto ${url}`);
+  return estadoRepositorio(proyecto);
+}
+// Sube lo que haya al remoto. Devuelve { ok } o { ok: false, error }; nunca tira: una subida fallida no frena la construcción.
+export async function subirRepositorio(proyecto, { quien = "plano" } = {}) {
+  const e = await estadoRepositorio(proyecto);
+  if (!e.git || !e.remoto) return { ok: false, error: "no hay repositorio remoto configurado" };
+  const r = await correr(`git push -u origin HEAD`, proyecto.carpeta, 180000);
+  if (r.codigo !== 0) {
+    const error = /auth|permission|denied|credential|could not read/i.test(r.salida) ? `sin permiso para subir a ${e.remoto}: iniciá sesión en git desde una terminal (git push) una vez y Plano lo reintenta solo.` : r.salida.slice(-400);
+    registrar(proyecto, quien, `no se pudo subir al repositorio: ${error.split("\n")[0].slice(0, 160)}`);
+    return { ok: false, error, ts: new Date().toISOString() };
+  }
+  const subidos = e.pendientes === null ? "todo" : `${e.pendientes} commit(s)`;
+  registrar(proyecto, quien, `subió ${subidos} a ${e.remoto}`);
+  return { ok: true, ts: new Date().toISOString() };
 }
 
 // Resumen para la interfaz: cuántas en cada estado y cuál es la siguiente que le toca a la persona.
