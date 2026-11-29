@@ -1181,6 +1181,7 @@ let pantallaActiva = null;
 let sincronizandoPrototipo = null; // versión cuyas pantallas faltantes ya se pidieron registrar
 let marco = localStorage.getItem("plano.marco") || "auto"; // auto | celular | escritorio
 let zoomMarco = null; // { escala, dx, dy } del marco de celular; null = ajustado a la ventana
+let ultimaClaveHtml = null; // pantalla + versión del HTML que se está mostrando
 let generando = null;  // { pantalla, inicio, estado } mientras la IA trabaja en una pantalla
 let roadmapUso = null; // qué costó armar el roadmap
 let revisiones = {}; // versión → hallazgos de la revisión mecánica
@@ -1253,6 +1254,9 @@ function renderPrototipo(resaltarId) {
   const enCurso = generando?.pantalla === actual.id;
   if (viendoVersion && viendoVersion.pantalla !== actual.id) viendoVersion = null;
   const src = viendoVersion ? `/prototipo/${esc(proyecto.id)}/historial/${esc(actual.id)}/${viendoVersion.n}` : `/prototipo/${esc(proyecto.id)}/${esc(actual.id)}.html`;
+  // cuando llega HTML nuevo de esta pantalla (recién generada o corregida), el marco vuelve a ajustarse a la ventana
+  const claveHtml = `${actual.id}|${est.generada_en || ""}|${viendoVersion?.n || ""}`;
+  if (claveHtml !== ultimaClaveHtml) { ultimaClaveHtml = claveHtml; zoomMarco = null; }
   const estadosPant = estadosDe(actual);
   if (estadoVisto && estadoVisto.pantalla !== actual.id) estadoVisto = null;
   const estadoActual = estadosPant.find((e) => e.id === estadoVisto?.estado)?.id || estadosPant[0]?.id || null;
@@ -1266,17 +1270,17 @@ function renderPrototipo(resaltarId) {
       <div class="proto__cab-texto"><strong ${costoTexto ? `class="pista" data-pista="${esc(costoTexto)}"` : ""}>${esc(actual.titulo)}</strong><span>${viendoVersion ? `Viendo la versión ${viendoVersion.n} de ${versionActual} · solo lectura` : esc(ESTADO_TEXTO[est.estado] || est.estado) + (est.estado === "devuelta" && est.comentario ? ` · "${esc(recortar(est.comentario, 80))}"` : "") + (historial.length > 1 ? ` · versión ${versionActual}` : "") + (estadoActual && estadoActual !== estadosPant[0]?.id ? ` · ${esc(estadosPant.find((e) => e.id === estadoActual)?.titulo || estadoActual)}` : "")}</span></div>
       <div class="proto__acciones"></div>
       <div class="proto__marcos">
-        ${disp.includes("celular") ? `<button type="button" class="modo__btn ${marcoActual === "celular" ? "modo__btn--activo" : ""}" data-marco="celular" title=t("Ver como en un celular")>${ICONO_CELULAR}</button>` : ""}
-        ${disp.includes("escritorio") ? `<button type="button" class="modo__btn ${marcoActual === "escritorio" ? "modo__btn--activo" : ""}" data-marco="escritorio" title=t("Ver como en escritorio")>${ICONO_ESCRITORIO}</button>` : ""}
+        ${disp.includes("celular") ? `<button type="button" class="modo__btn ${marcoActual === "celular" ? "modo__btn--activo" : ""}" data-marco="celular" title="${esc(t("Ver como en un celular"))}">${ICONO_CELULAR}</button>` : ""}
+        ${disp.includes("escritorio") ? `<button type="button" class="modo__btn ${marcoActual === "escritorio" ? "modo__btn--activo" : ""}" data-marco="escritorio" title="${esc(t("Ver como en escritorio"))}">${ICONO_ESCRITORIO}</button>` : ""}
         ${estadosPant.length > 1 ? `<button type="button" class="modo__btn ${estadoActual !== estadosPant[0]?.id ? "modo__btn--activo" : ""}" data-estados="1" title="${esc(t("Estado de la pantalla"))}: ${esc(estadosPant.find((e) => e.id === estadoActual)?.titulo || "")}">${ICONO_ESTADOS}</button>` : ""}
         ${historial.length > 1 ? `<button type="button" class="modo__btn" data-historial="1" title="Historial de versiones de esta pantalla">${ICONO_HISTORIAL}</button>` : ""}
-        <a class="modo__btn" href="/navegar/${esc(proyecto.id)}#${esc(actual.id)}" target="_blank" rel="noopener" title=t("Navegar la app en una pestaña nueva: todas las pantallas enlazadas, sin Plano alrededor")>${ICONO_ABRIR}</a>
+        <a class="modo__btn" href="/navegar/${esc(proyecto.id)}#${esc(actual.id)}" target="_blank" rel="noopener" title="${esc(t("Navegar la app en una pestaña nueva: todas las pantallas enlazadas, sin Plano alrededor"))}">${ICONO_ABRIR}</a>
       </div>
     </div>
     <div class="proto__comentario-zona" hidden></div>
     <div class="proto__lienzo proto__lienzo--${marcoActual}">
       ${hayHtml ? `<div class="marco-caja"><div class="marco-zoom"><div class="marco marco--${marcoActual}"><iframe class="proto__iframe" src="${src}?${paramEstado}${marcoActual === "celular" ? "celular=1&" : ""}t=${est.generada_en || ""}" title="${esc(actual.titulo)}"></iframe></div>${marcoActual === "celular" ? '<div class="bisel"></div>' : ""}</div></div>` : ""}
-      ${hayHtml && marcoActual === "celular" ? `<div class="proto__zoom"><button type="button" class="modo__btn modo__btn--texto" data-zoom="-" title=t("Alejar (Ctrl + rueda)")>−</button><button type="button" class="modo__btn" data-ajustar="1" title=t("Ajustar a la ventana")>⤢</button><button type="button" class="modo__btn modo__btn--texto" data-zoom="+" title=t("Acercar (Ctrl + rueda)")>+</button></div>` : ""}
+      ${hayHtml && marcoActual === "celular" ? `<div class="proto__zoom"><button type="button" class="modo__btn modo__btn--texto" data-zoom="-" title="${esc(t("Alejar (Ctrl + rueda)"))}">−</button><button type="button" class="modo__btn" data-ajustar="1" title="${esc(t("Ajustar a la ventana"))}">⤢</button><button type="button" class="modo__btn modo__btn--texto" data-zoom="+" title="${esc(t("Acercar (Ctrl + rueda)"))}">+</button></div>` : ""}
       ${enCurso ? `<div class="proto__generando ${hayHtml ? "proto__generando--encima" : ""}"><span class="pensando"><span class="pensando__puntos"><i></i><i></i><i></i></span><span class="pensando__estado">${esc(generando.estado)}</span> <span class="pensando__tiempo">${Math.round((Date.now() - generando.inicio) / 1000)} s</span></span><span class="proto__generando-nota">Podés seguir mirando el resto mientras tanto.</span></div>` : (!hayHtml ? `<div class="proto__vacio"><strong>${esc(actual.titulo)}</strong>Todavía no se generó.</div>` : "")}
     </div>`;
   visor.querySelectorAll("[data-marco]").forEach((b) => { b.onclick = () => { marco = b.dataset.marco; localStorage.setItem("plano.marco", marco); zoomMarco = null; renderContenido(); }; });
@@ -1318,8 +1322,10 @@ function ajustarMarco(visor) {
   const lienzo = visor.querySelector(".proto__lienzo"), caja = visor.querySelector(".marco-caja"), m = visor.querySelector(".marco--celular");
   if (!lienzo || !caja || !m) return;
   const W = 390 + 20, H = 844 + 20; // con el bisel
-  if (!zoomMarco) {
-    const escala = Math.min(1, (lienzo.clientHeight - 24) / H, (lienzo.clientWidth - 24) / W);
+  // si el lienzo todavía no tiene medidas (recién dibujado, o la vista oculta), no se calcula nada: se reintenta en el próximo cuadro
+  if (lienzo.clientWidth < 50 || lienzo.clientHeight < 50) { if (!zoomMarco || zoomMarco.auto) { zoomMarco = null; requestAnimationFrame(() => visor.isConnected && ajustarMarco(visor)); } }
+  if (!zoomMarco || !(zoomMarco.escala > 0)) {
+    const escala = Math.max(0.25, Math.min(1, (lienzo.clientHeight - 24) / H, (lienzo.clientWidth - 24) / W));
     zoomMarco = { escala, dx: (lienzo.clientWidth - W * escala) / 2, dy: (lienzo.clientHeight - H * escala) / 2, auto: true };
   }
   aplicarZoom(caja);
@@ -1365,7 +1371,8 @@ function aplicarZoom(caja) {
 }
 function zoomCelular(visor, factor, cx, cy) {
   const lienzo = visor.querySelector(".proto__lienzo"), caja = visor.querySelector(".marco-caja");
-  if (!lienzo || !caja || !zoomMarco) return;
+  if (!lienzo || !caja) return;
+  if (!zoomMarco || !(zoomMarco.escala > 0)) { zoomMarco = null; ajustarMarco(visor); if (!zoomMarco) return; }
   if (cx === undefined) { cx = lienzo.clientWidth / 2; cy = lienzo.clientHeight / 2; }
   const nueva = Math.min(3, Math.max(0.25, zoomMarco.escala * factor));
   zoomMarco = { escala: nueva, dx: cx - (cx - zoomMarco.dx) * (nueva / zoomMarco.escala), dy: cy - (cy - zoomMarco.dy) * (nueva / zoomMarco.escala) };
