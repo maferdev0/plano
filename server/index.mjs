@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { revisarVersion, bloqueRevision } from "./revision.mjs";
 import { configPublica, guardarConfig, claveApi, VERSION } from "./config.mjs";
-import { prepararConstruccion, leerConstruccion, resumenConstruccion, versionConstruible, aprobarTarea, devolverTarea, verificarTarea, verificarPendientes, guardarConstruccion, escribirContrato, actividadDe, vigilarConstruccion } from "./construccion.mjs";
+import { prepararConstruccion, leerConstruccion, resumenConstruccion, versionConstruible, aprobarTarea, devolverTarea, verificarTarea, verificarPendientes, guardarConstruccion, escribirContrato, actividadDe, vigilarConstruccion, estadoRepositorio, configurarRepositorio, subirRepositorio } from "./construccion.mjs";
 import { fileURLToPath } from "node:url";
 import { resolve, sep, join, relative } from "node:path";
 import {
@@ -89,6 +89,24 @@ app.get("/api/proyectos/:id/construccion", (c) => {
   // lo que el agente marcó como hecho se verifica solo, en segundo plano; la próxima consulta ya lo trae
   if (tablero) { vigilarConstruccion(proyecto, verificarAlCambiar); verificarPendientes(proyecto).catch((e) => console.warn("[plano] verificación:", e.message)); }
   return c.json({ tablero, resumen: resumenConstruccion(tablero), construible: versionConstruible(leerPlano(proyecto))?.id || null, verificando: tablero?.tareas.some((t) => t.estado === "verificando") || false, actividad: actividadDe(proyecto.id) });
+});
+// el repositorio remoto del proyecto: leerlo, conectarlo, subir a mano
+app.get("/api/proyectos/:id/repositorio", async (c) => {
+  let proyecto;
+  try { proyecto = obtenerProyecto(c.req.param("id")); } catch (e) { return c.json({ error: e.message }, 404); }
+  return c.json(await estadoRepositorio(proyecto));
+});
+app.put("/api/proyectos/:id/repositorio", async (c) => {
+  let proyecto;
+  try { proyecto = obtenerProyecto(c.req.param("id")); } catch (e) { return c.json({ error: e.message }, 404); }
+  try { const { url } = await c.req.json(); return c.json(await configurarRepositorio(proyecto, url)); }
+  catch (e) { return c.json({ error: e.message }, 400); }
+});
+app.post("/api/proyectos/:id/repositorio/subir", async (c) => {
+  let proyecto;
+  try { proyecto = obtenerProyecto(c.req.param("id")); } catch (e) { return c.json({ error: e.message }, 404); }
+  const r = await subirRepositorio(proyecto, { quien: "persona" });
+  return c.json({ ...r, estado: await estadoRepositorio(proyecto) });
 });
 // verificar ahora, a pedido de la persona (lo mismo que hace Plano solo, pero sin esperar)
 app.post("/api/proyectos/:id/construccion/verificar", async (c) => {

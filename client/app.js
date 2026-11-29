@@ -1,5 +1,5 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=70";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=71";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -49,6 +49,7 @@ let construible = null;    // id de la versión con todas las pantallas aprobada
 let tareaActiva = null;    // tarea abierta en la pestaña Construcción
 let relojConstruccion = null;
 let construccionActividad = null; // qué está verificando Plano ahora mismo (lo manda el servidor)
+let repositorio = null; // estado del repo git del proyecto (remoto, rama, commits sin subir)
 let construccionResumen = null;   // resumen calculado en el servidor (tiempos, tareas libres)
 let registroAbierto = false;
 let vista = localStorage.getItem("plano.vista") || (window.innerWidth >= 1100 ? "dividida" : "completa");
@@ -355,7 +356,7 @@ async function abrirProyecto(id) {
   plano = datos.plano;
   roadmapUso = datos.roadmapUso || null;
   construible = datos.construible || null;
-  construccion = null; tareaActiva = null; paraPersonaVistas = null; paradoAvisado = null;
+  construccion = null; tareaActiva = null; repositorio = null;
   if (datos.construccion) cargarConstruccion();
   cargarRevisiones();
   ponerProyectoEnBarra(proyecto);
@@ -2295,11 +2296,11 @@ async function cargarConstruccion() {
   if (!proyecto) return;
   try {
     const json = await (await fetch(`/api/proyectos/${proyecto.id}/construccion`)).json();
+    if (json.tablero && (repositorio === null || pestanaActiva === "construccion")) try { const r = await (await fetch(`/api/proyectos/${proyecto.id}/repositorio`)).json(); if (JSON.stringify(r) !== JSON.stringify(repositorio)) { repositorio = r; json.__repo = true; } } catch {}
     const antes = JSON.stringify([construccion, construccionActividad]), hadTab = Boolean(construccion);
     construccion = json.tablero || null; construible = json.construible || null;
     construccionActividad = json.actividad || null; construccionResumen = json.resumen || null;
-    avisarConstruccion(json.resumen, json.tablero);
-    if (JSON.stringify([construccion, construccionActividad]) !== antes && !document.activeElement?.classList.contains("constr__url")) {
+    if ((JSON.stringify([construccion, construccionActividad]) !== antes || json.__repo) && !document.activeElement?.classList.contains("constr__url") && !document.activeElement?.classList.contains("constr__repo-url")) {
       if (Boolean(construccion) !== hadTab) renderPestanas();
       else renderPestanas();
       if (pestanaActiva === "construccion") renderContenido();
@@ -2381,11 +2382,13 @@ function renderConstruccion() {
       <label>${t("La app de desarrollo corre en")} <input class="constr__url" data-campo="url_dev" value="${esc(tab.url_dev || "")}" spellcheck="false"><span class="constr__guardado" hidden>${t("guardado")}</span></label>
       <label>${t("La app publicada está en")} <input class="constr__url" data-campo="url_prod" value="${esc(tab.url_prod || "")}" placeholder="https://…" spellcheck="false"><span class="constr__guardado" hidden>${t("guardado")}</span></label>
     </div>
+    <div class="constr__repo">${renderRepositorio()}</div>
     <details class="constr__mas constr__registro" ${registroAbierto ? "open" : ""}><summary>${t("Registro")} (${(tab.registro || []).length})</summary><ol class="constr__eventos">${[...(tab.registro || [])].reverse().slice(0, 40).map((e) => `<li class="constr__evento constr__evento--${esc(e.quien)}"><time>${esc(hace(e.ts) || "")}</time><span class="constr__quien">${esc(e.quien === "plano" ? "Plano" : e.quien === "agente" ? t("agente") : t("vos"))}</span><span>${esc(e.texto)}</span></li>`).join("") || `<li class="constr__evento"><span>${t("Todavía no pasó nada.")}</span></li>`}</ol></details>`;
   cab.querySelector(".constr__copiar").onclick = (e) => { navigator.clipboard?.writeText(comando); e.currentTarget.classList.add("constr__copiar--ok"); setTimeout(() => e.currentTarget?.classList.remove("constr__copiar--ok"), 900); };
   cab.querySelector(".constr__regenerar").onclick = () => prepararConstruccion(tab.version);
   cab.querySelector(".constr__verificar-ahora")?.addEventListener("click", verificarAhora);
   cab.querySelector(".constr__registro").addEventListener("toggle", (e) => { registroAbierto = e.target.open; });
+  enlazarRepositorio(cab.querySelector(".constr__repo"));
   // la URL se guarda sola mientras se escribe, sin botón
   for (const url of cab.querySelectorAll(".constr__url")) {
     const guardado = url.nextElementSibling;
@@ -2434,7 +2437,7 @@ function renderTarea(x, tab) {
     <div class="constr__visor"></div>
     ${renderNotas(x.notas)}
     ${ver ? `<h4>${t("Verificación de Plano")} <small>${esc(cuandoMensaje(new Date(ver.ts).getTime()))}</small></h4><ul class="constr__verif">${ver.resultados.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "mal" : "persona"}"><span>${c.ok === true ? "✓" : c.ok === false ? "✗" : "👁"}</span><div><strong>${esc(c.tipo === "comando" ? c.comando || c.que : c.tipo === "ruta" ? (c.url || c.ruta) : c.tipo === "archivos" ? t("archivos declarados") : c.tipo === "marcas" ? t("marcas del Plano en el código") : c.texto || c.tipo)}</strong>${c.salteado ? ` <em>${t("salteado")}: ${esc(c.salteado)}</em>` : ""}${c.faltan?.length ? `<div class="constr__faltan">${t("Faltan")}: ${c.faltan.map(esc).join(", ")}</div>` : ""}${c.error ? `<div class="constr__faltan">${esc(c.error)}</div>` : ""}${c.ok === false && c.salida ? `<pre>${esc(c.salida.slice(-1200))}</pre>` : ""}</div></li>`).join("")}</ul>` : ""}
-    ${x.commit?.hash ? `<p class="constr__nota">${t("Commit")} <code>${esc(x.commit.hash)}</code> · ${esc(x.commit.mensaje || "")}</p>` : ""}
+    ${x.commit?.hash ? `<p class="constr__nota">${t("Commit")} <code>${esc(x.commit.hash)}</code> · ${esc(x.commit.mensaje || "")}${x.commit.subida ? x.commit.subida.ok ? ` · ${t("subido al repositorio")}` : ` · <span class="constr__faltan">${t("no se pudo subir")}: ${esc(recortar(x.commit.subida.error || "", 120))}</span>` : ""}</p>` : ""}
     ${x.archivos?.length ? `<details class="constr__mas"><summary>${t("Archivos")} (${x.archivos.length})</summary><ul class="constr__archivos">${x.archivos.map((a) => `<li><code>${esc(a)}</code></li>`).join("")}</ul></details>` : ""}
     <details class="constr__mas"><summary>${t("Lo que tiene que hacer el agente")}</summary><div class="constr__descripcion">${markdown(x.descripcion || "")}</div></details>
     <div class="constr__comentario-zona" hidden></div>`;
@@ -2563,6 +2566,41 @@ function ponerProyectoEnBarra(p, texto = null) {
     ...proyectosRecientes.slice(0, 12).map((x) => ({ texto: x.nombre, activo: x.id === p?.id, fn: () => { if (x.id !== p?.id) { history.pushState({}, "", `?p=${x.id}`); abrirProyecto(x.id); } } })),
     { texto: t("Todos los proyectos"), fn: () => $("#volver").click() },
   ]);
+}
+
+// ---------- el repositorio remoto ----------
+// Plano commitea cada tarea aprobada; con un remoto conectado, además la sube. El remoto es el origin del repo del proyecto.
+function renderRepositorio() {
+  const r = repositorio;
+  if (!r) return `<span class="constr__repo-texto">${t("Repositorio")}: …</span>`;
+  if (!r.remoto) return `<span class="constr__repo-texto"><strong>${t("Repositorio remoto")}</strong> ${t("Sin conectar. Pegá la URL del repo (GitHub u otro) y cada tarea aprobada se sube sola.")}</span><span class="constr__repo-campo"><input class="constr__repo-url" placeholder="https://github.com/usuario/proyecto.git" spellcheck="false"><button type="button" class="btn btn--chico btn--secundario constr__repo-conectar">${t("Conectar")}</button></span>`;
+  const estado = r.pendientes === null ? t("todavía no se subió nada") : r.pendientes === 0 ? t("al día") : t("{n} commit(s) sin subir", { n: r.pendientes });
+  return `<span class="constr__repo-texto"><strong>${t("Repositorio")}</strong> ${r.web ? `<a href="${esc(r.web)}" target="_blank" rel="noopener">${esc(r.web.replace(/^https:\/\//, ""))}</a>` : esc(r.remoto)}${r.rama ? ` · ${esc(r.rama)}` : ""} · ${esc(estado)}</span><span class="constr__repo-campo">${r.pendientes !== 0 ? `<button type="button" class="btn btn--chico btn--secundario constr__repo-subir">${t("Subir ahora")}</button>` : ""}<button type="button" class="btn btn--chico btn--fantasma constr__repo-cambiar" title="${esc(t("Cambiar o quitar el remoto"))}">${t("Cambiar")}</button></span>`;
+}
+function enlazarRepositorio(cont) {
+  if (!cont) return;
+  const conectar = async (url) => {
+    const r = await fetch(`/api/proyectos/${proyecto.id}/repositorio`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+    const json = await r.json();
+    if (!r.ok) { agregarMensaje("error", json.error || t("No se pudo.")); return; }
+    repositorio = json; cont.innerHTML = renderRepositorio(); enlazarRepositorio(cont);
+  };
+  const input = cont.querySelector(".constr__repo-url");
+  cont.querySelector(".constr__repo-conectar")?.addEventListener("click", () => { if (input?.value.trim()) conectar(input.value.trim()); else input?.focus(); });
+  input?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (input.value.trim()) conectar(input.value.trim()); } });
+  cont.querySelector(".constr__repo-subir")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = t("Subiendo…");
+    const r = await (await fetch(`/api/proyectos/${proyecto.id}/repositorio/subir`, { method: "POST" })).json();
+    if (!r.ok) agregarMensaje("error", r.error || t("No se pudo subir."));
+    repositorio = r.estado || repositorio; cont.innerHTML = renderRepositorio(); enlazarRepositorio(cont); cargarConstruccion();
+  });
+  cont.querySelector(".constr__repo-cambiar")?.addEventListener("click", () => {
+    const actual = repositorio?.remoto || "";
+    cont.innerHTML = `<span class="constr__repo-texto"><strong>${t("Repositorio remoto")}</strong></span><span class="constr__repo-campo"><input class="constr__repo-url" value="${esc(actual)}" spellcheck="false"><button type="button" class="btn btn--chico btn--secundario constr__repo-conectar">${t("Guardar")}</button><button type="button" class="btn btn--chico btn--fantasma constr__repo-quitar">${t("Quitar")}</button></span>`;
+    enlazarRepositorio(cont);
+    cont.querySelector(".constr__repo-quitar").onclick = () => conectar("");
+    cont.querySelector(".constr__repo-url").focus();
+  });
 }
 
 // ---------- la app de escritorio ----------
