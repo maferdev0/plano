@@ -69,6 +69,84 @@
     <div id="uso-cuerpo"></div>
   </main>
 
+  <main id="vista-config" class="inicio config" hidden>
+    <nav class="config__nav" aria-label="Configuración">
+      <h1 data-t>Configuración</h1>
+      <input type="search" id="config-buscar" class="config__buscar" autocomplete="off" spellcheck="false" />
+      <button type="button" class="config__nav-item" data-seccion="apariencia" data-t>Apariencia</button>
+      <button type="button" class="config__nav-item" data-seccion="avisos" data-t>Avisos</button>
+      <button type="button" class="config__nav-item" data-seccion="cuenta" data-t>Cuenta</button>
+      <button type="button" class="config__nav-item" data-seccion="modelos" data-t>Modelos</button>
+      <button type="button" class="config__nav-item" data-seccion="acerca" data-t>Acerca de Plano</button>
+    </nav>
+    <form class="config__paginas" id="form-config" autocomplete="off">
+      <section class="config__seccion" data-seccion="apariencia">
+        <h2 data-t>Apariencia</h2>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Tema</strong><span data-t>Color de tus globos y botones, y color de los globos de la IA.</span></div>
+          <div class="temas" id="temas"></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Apariencia</strong><span data-t>Clara, oscura, o la que tenga el sistema.</span></div>
+          <div class="segmentos" id="modos"></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Idioma</strong><span data-t>El de la interfaz y el que usa el agente con vos. Por defecto, el del sistema.</span></div>
+          <div class="segmentos" id="idiomas"></div>
+        </div>
+      </section>
+      <section class="config__seccion" data-seccion="avisos">
+        <h2 data-t>Avisos de escritorio</h2>
+        <p class="config__intro" id="avisos-nota"></p>
+        <div id="avisos"></div>
+      </section>
+      <section class="config__seccion" data-seccion="cuenta">
+        <h2 data-t>Cuenta</h2>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Tu nombre</strong><span data-t>Cómo te llama la entrevistadora.</span></div>
+          <div class="config__control"><input name="usuario" maxlength="60" /><span class="config__estado" data-estado="usuario"></span></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Clave de API de Anthropic</strong><span id="config-clave-estado"></span></div>
+          <div class="config__control">
+            <div class="config__clave">
+              <input name="claveApi" type="password" placeholder="sk-ant-…" spellcheck="false" />
+              <button type="button" class="btn btn--fantasma btn--chico" id="config-ver-clave" data-t>Ver</button>
+              <button type="button" class="btn btn--secundario btn--chico" id="config-guardar-clave" data-t>Guardar</button>
+            </div>
+            <span class="config__estado" data-estado="claveApi"></span>
+          </div>
+        </div>
+      </section>
+      <section class="config__seccion" data-seccion="modelos">
+        <h2 data-t>Modelos</h2>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Modelo para la entrevista y el roadmap</strong><span data-t>Donde pesa el criterio.</span></div>
+          <div class="config__control"><select name="modelo"></select><span class="config__estado" data-estado="modelo"></span></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Modelo para las pantallas del prototipo</strong><span data-t>Generar y corregir HTML. La calidad la fijan el brief, el verificador y tu revisión.</span></div>
+          <div class="config__control"><select name="modeloPrototipo"></select><span class="config__estado" data-estado="modeloPrototipo"></span></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Compactar la conversación a partir de</strong><span data-t>Tokens del historial. Más alto, más memoria de la charla y más caro cada mensaje; lo registrado está en el Plano igual.</span></div>
+          <div class="config__control"><div class="config__numero"><input name="compactar" type="number" min="10000" max="400000" step="5000" /> <span>tokens</span></div><span class="config__estado" data-estado="compactar"></span></div>
+        </div>
+      </section>
+      <section class="config__seccion" data-seccion="acerca">
+        <h2 data-t>Acerca de Plano</h2>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Versión</strong><span id="config-version"></span></div>
+          <div class="config__control" id="config-actualizar"></div>
+        </div>
+        <div class="config__fila">
+          <div class="config__texto"><strong data-t>Dónde se guarda</strong><span data-t>Nada se guarda en ninguna base de datos: cada proyecto vive en su carpeta y esta configuración en</span> <code id="config-ruta"></code></div>
+        </div>
+      </section>
+      <p class="config__sin-resultados" id="config-sin-resultados" hidden data-t>Nada coincide con la búsqueda.</p>
+    </form>
+  </main>
+
   <!-- Borrar un proyecto -->
   <dialog id="dialogo-borrar" class="dialogo-borrar">
     <form id="form-borrar" class="form" method="dialog">
@@ -113,74 +191,6 @@
   </dialog>
 
   <!-- Configuración -->
-  <dialog id="dialogo-config" class="dialogo-config">
-    <div class="detalle__cab">
-      <div class="detalle__cab-texto"><h3 data-t>Configuración</h3></div>
-      <button type="button" class="btn btn--fantasma btn--chico" id="config-cerrar" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="config__cuerpo">
-      <div class="config__fila">
-        <div class="config__texto">
-          <strong data-t>Tema</strong>
-          <span data-t>Color de tus globos y botones, y color de los globos de la IA.</span>
-        </div>
-        <div class="temas" id="temas"></div>
-      </div>
-      <div class="config__fila">
-        <div class="config__texto">
-          <strong data-t>Apariencia</strong>
-          <span data-t>Clara, oscura, o la que tenga el sistema.</span>
-        </div>
-        <div class="segmentos" id="modos"></div>
-      </div>
-      <div class="config__fila">
-        <div class="config__texto">
-          <strong data-t>Idioma</strong>
-          <span data-t>El de la interfaz y el que usa el agente con vos. Por defecto, el del sistema.</span>
-        </div>
-        <div class="segmentos" id="idiomas"></div>
-      </div>
-      <div class="config__fila config__fila--avisos">
-        <div class="config__texto">
-          <strong data-t>Avisos de escritorio</strong>
-          <span id="avisos-nota"></span>
-        </div>
-        <div class="avisos" id="avisos"></div>
-      </div>
-      <form class="config__cuenta" id="form-config" autocomplete="off">
-        <div class="config__fila config__fila--campo">
-          <div class="config__texto"><strong data-t>Tu nombre</strong><span data-t>Cómo te llama la entrevistadora.</span></div>
-          <input name="usuario" maxlength="60" />
-        </div>
-        <div class="config__fila config__fila--campo">
-          <div class="config__texto"><strong data-t>Clave de API de Anthropic</strong><span id="config-clave-estado"></span></div>
-          <div class="config__clave">
-            <input name="claveApi" type="password" placeholder="sk-ant-…" spellcheck="false" />
-            <button type="button" class="btn btn--fantasma btn--chico" id="config-ver-clave" data-t>Ver</button>
-          </div>
-        </div>
-        <div class="config__fila config__fila--campo">
-          <div class="config__texto"><strong data-t>Modelo para la entrevista y el roadmap</strong><span data-t>Donde pesa el criterio.</span></div>
-          <select name="modelo"></select>
-        </div>
-        <div class="config__fila config__fila--campo">
-          <div class="config__texto"><strong data-t>Modelo para las pantallas del prototipo</strong><span data-t>Generar y corregir HTML. La calidad la fijan el brief, el verificador y tu revisión.</span></div>
-          <select name="modeloPrototipo"></select>
-        </div>
-        <div class="config__fila config__fila--campo">
-          <div class="config__texto"><strong data-t>Compactar la conversación a partir de</strong><span data-t>Tokens del historial. Más alto, más memoria de la charla y más caro cada mensaje; lo registrado está en el Plano igual.</span></div>
-          <div class="config__numero"><input name="compactar" type="number" min="10000" max="400000" step="5000" /> <span>tokens</span></div>
-        </div>
-        <div class="config__pie">
-          <span class="config__guardado" id="config-guardado" hidden data-t>Guardado</span>
-          <span class="config__error" id="config-error" hidden></span>
-          <button type="submit" class="btn btn--primario btn--chico" data-t>Guardar</button>
-        </div>
-      </form>
-      <p class="config__version" id="config-version"></p>
-    </div>
-  </dialog>
-
   <!-- Formulario de proyecto nuevo -->
   <dialog id="dialogo-nuevo" class="dialogo-nuevo">
     <form id="form-nuevo" class="form" method="dialog">
