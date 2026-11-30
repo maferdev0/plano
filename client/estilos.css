@@ -695,6 +695,20 @@ dialog::backdrop { background: rgba(24, 24, 27, 0.4); }
 .constr__copiar--ok code { border-color: var(--ok); color: var(--ok); }
 .constr__como label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .constr__url { height: 30px; padding: 0 8px; border: 1px solid var(--gris-200); border-radius: 7px; background: var(--blanco); color: var(--tinta); font: inherit; font-size: 13px; width: 240px; }
+/* entornos: una fila por entorno, nombre · campo · estado */
+.constr__entornos { display: flex; flex-direction: column; border: 1px solid var(--gris-100); border-radius: var(--radio-grande); padding: 4px 14px; font-size: 13px; }
+.entorno { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--gris-100); }
+.entorno:last-child { border-bottom: 0; }
+.entorno__nombre { font-weight: 600; color: var(--tinta); }
+.entorno__campo { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.entorno__campo code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--gris-50); border: 1px solid var(--gris-200); border-radius: 5px; padding: 1px 6px; color: var(--tinta); }
+.entorno__url { width: min(100%, 360px); }
+.entorno__url:disabled { opacity: 0.5; }
+.entorno__estado { color: var(--gris-500); white-space: nowrap; }
+.entorno__estado--ok { color: var(--ok); }
+.entorno__estado--apagado { color: var(--gris-400, var(--gris-500)); }
+.entorno__nota { color: var(--gris-500); }
+@media (max-width: 760px) { .entorno { grid-template-columns: 1fr; gap: 6px; } .entorno__estado { white-space: normal; } }
 .constr__cuerpo { display: flex; flex-direction: column; gap: 14px; }
 .constr__barra { height: 4px; border-radius: 2px; background: var(--gris-100); overflow: hidden; }
 .constr__progreso { height: 100%; background: var(--ok); border-radius: 2px; transition: width .4s; }

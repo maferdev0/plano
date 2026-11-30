@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { revisarVersion, bloqueRevision } from "./revision.mjs";
 import { configPublica, guardarConfig, claveApi, VERSION } from "./config.mjs";
-import { prepararConstruccion, leerConstruccion, resumenConstruccion, versionConstruible, aprobarTarea, devolverTarea, verificarTarea, verificarPendientes, guardarConstruccion, escribirContrato, actividadDe, vigilarConstruccion, estadoRepositorio, configurarRepositorio, subirRepositorio } from "./construccion.mjs";
+import { prepararConstruccion, leerConstruccion, resumenConstruccion, versionConstruible, aprobarTarea, devolverTarea, verificarTarea, verificarPendientes, guardarConstruccion, escribirContrato, actividadDe, vigilarConstruccion, estadoRepositorio, configurarRepositorio, subirRepositorio, ENTORNOS, registrar } from "./construccion.mjs";
 import { fileURLToPath } from "node:url";
 import { resolve, sep, join, relative } from "node:path";
 import {
@@ -128,13 +128,22 @@ app.patch("/api/proyectos/:id/construccion", async (c) => {
   try { proyecto = obtenerProyecto(c.req.param("id")); } catch (e) { return c.json({ error: e.message }, 404); }
   const tablero = leerConstruccion(proyecto);
   if (!tablero) return c.json({ error: "No hay construcción preparada" }, 400);
-  const { url_dev, url_prod, carpeta_app, git } = await c.req.json();
-  if (typeof url_dev === "string" && url_dev.trim()) tablero.url_dev = url_dev.trim().replace(/\/$/, "");
-  if (typeof url_prod === "string") tablero.url_prod = url_prod.trim().replace(/\/$/, "");
+  const { entornos, carpeta_app, git } = await c.req.json();
+  let rederivar = false;
+  if (entornos && typeof entornos === "object") {
+    for (const e of ENTORNOS) {
+      const cambio = entornos[e]; if (!cambio || typeof cambio !== "object") continue;
+      if (typeof cambio.url === "string") tablero.entornos[e].url = cambio.url.trim().replace(/\/$/, "") || (e === "desarrollo" ? "http://localhost:5173" : "");
+      if (typeof cambio.usar === "boolean" && e !== "desarrollo" && cambio.usar !== (tablero.entornos[e].usar !== false)) { tablero.entornos[e].usar = cambio.usar; rederivar = true; }
+    }
+  }
   if (typeof git === "boolean") tablero.git = git;
   if (typeof carpeta_app === "string" && carpeta_app.trim()) { tablero.carpeta_app = carpeta_app.trim().replace(/^[\\/]+|[\\/]+$/g, "") || "."; escribirContrato(proyecto, leerPlano(proyecto), tablero); }
   guardarConstruccion(proyecto, tablero);
-  return c.json({ tablero, resumen: resumenConstruccion(tablero) });
+  // prender o apagar un entorno cambia qué tareas existen: se vuelve a derivar (los estados se conservan)
+  const final = rederivar ? prepararConstruccion(proyecto, tablero.version, { forzar: true }) : tablero;
+  if (rederivar) registrar(proyecto, "persona", `cambió los entornos: prueba ${final.entornos.prueba.usar === false ? "apagada" : "encendida"}, producción ${final.entornos.produccion.usar === false ? "apagada" : "encendida"}`);
+  return c.json({ tablero: final, resumen: resumenConstruccion(final) });
 });
 app.post("/api/proyectos/:id/construccion/:tarea/:accion", async (c) => {
   let proyecto;

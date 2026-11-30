@@ -604,7 +604,7 @@ export function ejecutar(proyecto, nombre, input, emitir) {
     case "leer_construccion": {
       const tablero = leerConstruccion(proyecto);
       if (!tablero) return { construccion: null };
-      return { version: tablero.version, carpeta_app: tablero.carpeta_app, url_dev: tablero.url_dev, resumen: resumenConstruccion(tablero), tareas: tablero.tareas.map((t) => ({ id: t.id, tipo: t.tipo, titulo: t.titulo, estado: t.estado, comentario: t.comentario, notas: t.notas, archivos: t.archivos })) };
+      return { version: tablero.version, carpeta_app: tablero.carpeta_app, entornos: tablero.entornos, resumen: resumenConstruccion(tablero), tareas: tablero.tareas.map((t) => ({ id: t.id, tipo: t.tipo, titulo: t.titulo, estado: t.estado, comentario: t.comentario, notas: t.notas, archivos: t.archivos })) };
     }
     case "listar_archivos":
       return listarArchivos(proyecto, input.ruta || "", input.profundidad || 2);
