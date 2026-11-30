@@ -183,33 +183,63 @@ export function derivarTareas(plano, versionId, opciones = {}) {
     criterios: [{ tipo: "comando", que: "build" }, { tipo: "comando", que: "test" }, { tipo: "persona", texto: "El recorrido del objetivo se puede hacer de punta a punta." }],
   });
 
-  // 6. Publicación: la versión corre en el dominio real. Lo que el agente no puede hacer (DNS, crear la app en el panel del
-  // servidor) lo deja escrito paso a paso; Plano verifica la URL pública igual que la de desarrollo.
+  // 6. Entornos. Prueba: la versión corre en un lugar que no es la máquina del agente, y la persona la prueba ahí (una
+  // URL pública para web; un instalable para móvil o escritorio). Producción: el dominio real, la tienda, el enlace de
+  // descarga. Lo que el agente no puede hacer (DNS, crear la app en el panel del servidor) lo deja escrito paso a paso.
+  // Cada entorno se puede apagar desde Plano (entornos.<e>.usar = false); entonces la tarea no existe.
+  const entornos = entornosDe({ entornos: opciones.entornos });
   const dominio = dominioDe(plano);
   const primera = pantallasV[0] || (v.pantallas || []).map((x) => buscar("pantallas", x)).filter(Boolean)[0];
-  if (!esWeb) tarea({
-    id: `publicacion-${v.id}`, tipo: "publicacion", titulo: tipo === "movil" ? `Instalable de la ${v.id} para el teléfono` : `Instalador de la ${v.id}`,
+  const recorrido = `recorrido-${v.id}`;
+  const stack = id.stack || "(ver plano/identidad.json)";
+  const rutaPrimera = primera ? primera.ruta || `/${primera.id}` : "/";
+  const noPodes = "Lo que no podés hacer vos va en DEPLOY.md, en la carpeta de la app, numerado y sin omitir nada: apuntar el DNS, crear la aplicación en el panel del servidor, cargar las variables de entorno ahí (nombres sí, valores nunca), activar el certificado.";
+  let prueba = null;
+  if (entornos.prueba.usar !== false) prueba = tarea(esWeb ? {
+    id: `prueba-${v.id}`, tipo: "prueba", titulo: `La ${v.id} en el entorno de prueba`,
+    descripcion: [
+      `Dejar la versión corriendo en el entorno de prueba${entornos.prueba.url ? ` (${entornos.prueba.url})` : " (la URL la escribe la persona en Plano, en Entornos; si no está, pedila devolviendo la tarea)"}. Infraestructura según el stack: ${stack}.`,
+      "Lo que podés hacer vos: la build, el Dockerfile o la configuración que use la plataforma, y el deploy desde la terminal si las credenciales ya están en la carpeta de la app. El entorno de prueba tiene sus propios datos y su propio backend: nunca apunta a los de producción. Las variables de build del cliente (las VITE_* y similares) van en el build, no solo en el runtime.",
+      noPodes,
+      `Plano va a pedir ${rutaPrimera} en la URL de prueba${primera ? `, buscando data-plano="${primera.id}"` : ""}.`,
+    ].join("\n"),
+    referencias: { version: v.id },
+    depende_de: [recorrido],
+    criterios: [{ tipo: "ruta", entorno: "prueba", ruta: rutaPrimera, data_plano: primera ? [primera.id] : [] }, { tipo: "persona", texto: "Probada en la URL de prueba, desde otro dispositivo si se puede: funciona igual que en desarrollo." }],
+  } : {
+    id: `prueba-${v.id}`, tipo: "prueba", titulo: tipo === "movil" ? `Instalable de prueba de la ${v.id}` : `Instalador de prueba de la ${v.id}`,
     descripcion: [
       tipo === "movil"
-        ? `Producir un instalable de prueba para el teléfono de la persona (APK firmado de debug, build de TestFlight o de Expo, según el stack: ${id.stack || "ver plano/identidad.json"}) y dejar en DEPLOY.md, en la carpeta de la app, cómo instalarlo paso a paso. Las tiendas quedan para la versión final, no para esta.`
-        : `Producir el instalador o ejecutable para el sistema de la persona (según el stack: ${id.stack || "ver plano/identidad.json"}) y dejar en DEPLOY.md, en la carpeta de la app, dónde queda el archivo y cómo instalarlo paso a paso.`,
-      "Anotar en notas el comando exacto que genera el instalable y la ruta del archivo producido, relativa a la raíz del proyecto, en archivos.",
+        ? `Producir un instalable de prueba para el teléfono de la persona (APK firmado de debug, build de TestFlight o de Expo, según el stack: ${stack}) y dejar en DEPLOY.md, en la carpeta de la app, cómo instalarlo paso a paso.`
+        : `Producir el instalador o ejecutable para el sistema de la persona (según el stack: ${stack}) y dejar en DEPLOY.md, en la carpeta de la app, dónde queda el archivo y cómo instalarlo paso a paso.`,
+      "El instalable de prueba apunta al backend de prueba, nunca al de producción. Anotar en notas el comando exacto que lo genera, y en archivos la ruta del archivo producido, relativa a la raíz del proyecto.",
     ].join("\n"),
     referencias: { version: v.id },
-    depende_de: [`recorrido-${v.id}`],
+    depende_de: [recorrido],
     criterios: [{ tipo: "comando", que: "build" }, { tipo: "archivos" }, { tipo: "persona", texto: tipo === "movil" ? "Instalado en el teléfono, la versión funciona igual que en desarrollo." : "Instalado en la computadora, la versión funciona igual que en desarrollo." }],
   });
-  else tarea({
+  if (entornos.produccion.usar !== false) tarea(esWeb ? {
     id: `publicacion-${v.id}`, tipo: "publicacion", titulo: `Publicar la ${v.id}${dominio ? ` en ${dominio}` : ""}`,
     descripcion: [
-      `Dejar la versión corriendo en producción${dominio ? ` en https://${dominio}` : " en el dominio del proyecto (si el Plano no lo dice, devolvé la tarea preguntándolo)"}. Infraestructura según el stack: ${id.stack || "(ver plano/identidad.json)"}.`,
-      "Lo que podés hacer vos: el Dockerfile (o la configuración de build que use la plataforma), la build de producción, el deploy de las funciones del backend contra el servidor real con las variables que ya están en la carpeta de la app, y un archivo DEPLOY.md en la carpeta de la app con los pasos exactos que le quedan a la persona.",
-      "Lo que no podés hacer vos (y va en DEPLOY.md, numerado, sin omitir nada): apuntar el DNS, crear la aplicación en el panel del servidor, cargar las variables de entorno ahí (nombres sí, valores nunca), activar el certificado. Cuando la persona lo haga, Plano verifica la URL pública.",
-      `Plano va a pedir la URL publicada (campo url_prod del tablero)${primera ? ` y la ruta ${primera.ruta || `/${primera.id}`}, buscando data-plano="${primera.id}"` : ""}. Las variables de build del cliente (las VITE_*) se tienen que pasar en el build de producción, no solo en el runtime.`,
+      `Dejar la versión corriendo en producción${dominio ? ` en https://${dominio}` : " en el dominio del proyecto (si el Plano no lo dice, devolvé la tarea preguntándolo)"}. Infraestructura según el stack: ${stack}.`,
+      "Lo que podés hacer vos: la build de producción, el deploy de las funciones del backend contra el servidor real con las variables que ya están en la carpeta de la app, y el deploy desde la terminal si las credenciales ya están. Las variables de build del cliente van en el build de producción.",
+      noPodes + " Cuando la persona lo haga, Plano verifica la URL pública.",
+      `Plano va a pedir ${rutaPrimera} en la URL de producción${primera ? `, buscando data-plano="${primera.id}"` : ""}.`,
     ].join("\n"),
     referencias: { version: v.id },
-    depende_de: [`recorrido-${v.id}`],
-    criterios: [{ tipo: "ruta", produccion: true, ruta: primera ? primera.ruta || `/${primera.id}` : "/", data_plano: primera ? [primera.id] : [] }, { tipo: "persona", texto: `La versión funciona en el dominio real${dominio ? ` (${dominio})` : ""} igual que en desarrollo.` }],
+    depende_de: [prueba || recorrido],
+    criterios: [{ tipo: "ruta", entorno: "produccion", ruta: rutaPrimera, data_plano: primera ? [primera.id] : [] }, { tipo: "persona", texto: `La versión funciona en el dominio real${dominio ? ` (${dominio})` : ""} igual que en prueba.` }],
+  } : {
+    id: `publicacion-${v.id}`, tipo: "publicacion", titulo: `Publicar la ${v.id}`,
+    descripcion: [
+      tipo === "movil"
+        ? `Dejar la versión disponible para la gente: la build firmada de producción (según el stack: ${stack}) apuntando al backend de producción, y el envío a las tiendas o el enlace de descarga directa, según lo que diga el Plano. Lo que exige la cuenta de la persona (crear la app en la consola de la tienda, firmar con su clave, completar la ficha) va en DEPLOY.md, numerado y sin omitir nada.`
+        : `Dejar la versión disponible para la gente: el instalador firmado de producción (según el stack: ${stack}) apuntando al backend de producción, publicado donde diga el Plano (release de GitHub, página de descarga, tienda). Lo que exige la cuenta de la persona (certificado de firma, cuenta de la tienda) va en DEPLOY.md, numerado y sin omitir nada.`,
+      "Anotar en notas el comando exacto que produce la build de producción y en archivos la ruta del archivo producido. Si hay enlace público de descarga o de la tienda, la persona lo escribe en Plano, en Entornos, y Plano comprueba que responda.",
+    ].join("\n"),
+    referencias: { version: v.id },
+    depende_de: [prueba || recorrido],
+    criterios: [{ tipo: "comando", que: "build" }, { tipo: "archivos" }, { tipo: "ruta", entorno: "produccion", opcional: true, ruta: "", data_plano: [] }, { tipo: "persona", texto: "Instalada desde el enlace o la tienda, la versión funciona igual que la de prueba." }],
   });
 
   return T;
@@ -226,9 +256,29 @@ export function dominioDe(plano) {
   return m ? m[1].toLowerCase() : null;
 }
 
+// ---------- entornos ----------
+// Tres entornos fijos: desarrollo (la máquina de la persona), prueba (donde la persona prueba cada versión antes de
+// publicarla) y producción (la gente). Para web, cada uno es una URL; para móvil y escritorio, prueba es un instalable
+// y producción el enlace de descarga o la tienda. Cada entorno recuerda qué versión tiene y desde cuándo.
+export const ENTORNOS = ["desarrollo", "prueba", "produccion"];
+export function entornosDe(tablero) {
+  const e = tablero?.entornos || {};
+  const limpio = (u) => (typeof u === "string" ? u.trim().replace(/\/$/, "") : "");
+  return {
+    desarrollo: { ...(e.desarrollo || {}), url: limpio(e.desarrollo?.url || tablero?.url_dev) || "http://localhost:5173", usar: true },
+    prueba: { usar: true, ...(e.prueba || {}), url: limpio(e.prueba?.url) },
+    produccion: { usar: true, ...(e.produccion || {}), url: limpio(e.produccion?.url || tablero?.url_prod) },
+  };
+}
+
 // ---------- el tablero en disco ----------
 export function leerConstruccion(proyecto) {
-  return leerJson(rutaTablero(proyecto), null);
+  const tablero = leerJson(rutaTablero(proyecto), null);
+  if (!tablero) return null;
+  // tableros anteriores a los entornos tenían url_dev y url_prod sueltas
+  tablero.entornos = entornosDe(tablero);
+  delete tablero.url_dev; delete tablero.url_prod;
+  return tablero;
 }
 export function guardarConstruccion(proyecto, tablero) {
   tablero.actualizado = new Date().toISOString();
@@ -245,7 +295,9 @@ export function prepararConstruccion(proyecto, versionId, opciones = {}) {
   const sinAprobar = (v.pantallas || []).filter((p) => (plano.prototipo || []).find((x) => x.id === p)?.estado !== "aprobada");
   if (sinAprobar.length && !opciones.forzar) throw new Error(`La ${v.id} tiene ${sinAprobar.length} pantalla(s) sin aprobar en el prototipo: ${sinAprobar.join(", ")}. La construcción arranca con el prototipo aprobado entero.`);
   const previo = leerConstruccion(proyecto);
-  const tareas = derivarTareas(plano, versionId);
+  const entornos = entornosDe(previo);
+  if (!entornos.produccion.url && dominioDe(plano)) entornos.produccion.url = `https://${dominioDe(plano)}`;
+  const tareas = derivarTareas(plano, versionId, { entornos });
   if (previo?.version === versionId) {
     const antes = new Map((previo.tareas || []).map((t) => [t.id, t]));
     for (const t of tareas) {
@@ -258,8 +310,7 @@ export function prepararConstruccion(proyecto, versionId, opciones = {}) {
     version: v.id, titulo: limpiarTitulo(v.titulo), objetivo: v.objetivo || "",
     tipo_app: tipoApp(plano),
     carpeta_app: carpetaApp(proyecto, previo?.version === versionId ? previo : null),
-    url_dev: previo?.version === versionId && previo.url_dev ? previo.url_dev : "http://localhost:5173",
-    url_prod: previo?.url_prod || (dominioDe(plano) ? `https://${dominioDe(plano)}` : ""),
+    entornos, // se conservan entre versiones: producción sabe qué versión tiene aunque ya se esté construyendo la siguiente
     git: previo?.git ?? true,
     generado: new Date().toISOString(),
     protocolo: "Leé AGENTS.md en la raíz del proyecto. Las tareas se hacen en orden de dependencias; el agente escribe solo estado, archivos, notas y ruta de cada tarea.",
@@ -293,6 +344,13 @@ export function textoContrato(proyecto, plano, tablero) {
   L.push(`\n${id.stack || "(ver plano/identidad.json)"}`);
   L.push(`\nLa aplicación vive en \`${app}/\`. Las variables de entorno ya están en \`${app}/.env.local\` (o \`.env\`): se usan, nunca se crean, editan ni imprimen. No se agregan servicios ni dependencias que el stack no pida sin anotarlo en \`notas\` de la tarea.`);
   L.push("");
+  L.push("## Entornos");
+  const E = entornosDe(tablero), nativo = (tablero.tipo_app || "web") !== "web";
+  L.push(`- **Desarrollo:** ${E.desarrollo.url}. La máquina de la persona. Acá se hacen y se verifican las tareas.`);
+  L.push(E.prueba.usar === false ? "- **Prueba:** no se usa en este proyecto." : `- **Prueba:** ${nativo ? "un instalable de prueba (tarea `prueba-<versión>`)" : E.prueba.url || "la URL la escribe la persona en Plano"}${E.prueba.version ? ` · tiene la ${E.prueba.version}` : ""}. Donde la persona prueba cada versión antes de publicarla. Tiene sus propios datos y su propio backend: nunca apunta a producción.`);
+  L.push(E.produccion.usar === false ? "- **Producción:** no se usa en este proyecto." : `- **Producción:** ${E.produccion.url || (nativo ? "la tienda o el enlace de descarga que diga el Plano" : "el dominio del proyecto")}${E.produccion.version ? ` · tiene la ${E.produccion.version}` : ""}. La gente. Solo se toca en la tarea \`publicacion-<versión>\`, nunca desde otra tarea.`);
+  L.push("Credenciales de despliegue: si ya están en la carpeta de la app, se usan; si no, no se piden ni se inventan: lo que falta va en DEPLOY.md, numerado.");
+  L.push("");
   L.push("## Innegociables");
   for (const i of (plano.innegociables || []).filter((x) => x.nivel !== "propuesto")) L.push(`- **${i.titulo}.** ${i.descripcion || ""}`.trim());
   if (duras.length) { L.push("\n## Decisiones firmes"); for (const d of duras) L.push(`- ${d.titulo}${d.descripcion ? `: ${d.descripcion}` : ""}`); }
@@ -317,7 +375,7 @@ export function textoContrato(proyecto, plano, tablero) {
   L.push("");
   L.push("1. Leé el archivo entero. Elegí la primera tarea en `pendiente` o `devuelta` cuyas `depende_de` estén todas en `aprobada`. Si una `devuelta` tiene `comentario`, eso es lo que hay que arreglar.");
   L.push("2. Ponela en `en_curso` (volvé a leer el archivo justo antes de escribirlo, Plano también lo escribe) y hacela completa.");
-  L.push("3. Corré vos mismo los criterios de tipo `comando` (en la carpeta de la app) hasta que pasen. Los de tipo `ruta` los verifica Plano pidiendo la ruta a la app en `url_dev`: dejá la app de desarrollo corriendo; si usa otro puerto, cambiá `url_dev` en el tablero. Los de tipo `persona` los mira la persona en Plano.");
+  L.push("3. Corré vos mismo los criterios de tipo `comando` (en la carpeta de la app) hasta que pasen. Los de tipo `ruta` los verifica Plano pidiendo la ruta a la app en la URL del entorno que diga el criterio (`entornos` del tablero; sin `entorno`, desarrollo): dejá la app de desarrollo corriendo; si usa otro puerto, cambiá `entornos.desarrollo.url` en el tablero. Los de tipo `persona` los mira la persona en Plano.");
   L.push("4. Ponela en `hecha`, con `archivos` (rutas que creaste o cambiaste, relativas a la raíz del proyecto) y `notas`. Las notas las lee una persona que no lee código, en la pantalla de Plano: son un objeto con tres campos cortos, no un párrafo. `hecho`: qué quedó funcionando, en una o dos frases. `probar`: lista de pasos concretos para probarlo a mano en la app (URL, qué tocar, qué tiene que pasar), uno por elemento. `decisiones`: lista de lo que decidiste vos porque el Plano no lo decía, una frase cada una; vacía si no hubo. Nada de detalles de implementación salvo que la persona los necesite para probar. Si cambiaste la ruta de una pantalla, actualizá `ruta`. Si volvés a tocar una tarea que ya tenía `verificacion`, borrá ese campo para que Plano la verifique de nuevo.");
   L.push("5. Plano la verifica solo. Si queda `aprobada`, seguí con la siguiente. Si queda `devuelta`, leé `comentario` y volvé al paso 2. Si la siguiente depende de una que sigue en `hecha`, esperá releyendo el archivo cada 15 segundos, hasta 3 minutos; si sigue así, parar y decirlo.");
   L.push("6. Nunca más de una tarea en `en_curso`. Nunca pongas `aprobada` vos: eso lo pone Plano o la persona.");
@@ -479,9 +537,12 @@ export async function verificarTarea(proyecto, tareaId) {
       resultados.push({ ...c, ok, faltan, declarados: (t.archivos || []).length });
       if (!ok) fallo ||= !(t.archivos || []).length ? "La tarea no declara archivos (campo archivos): anotá qué creaste o cambiaste." : `Archivos declarados que no existen: ${faltan.join(", ")}`;
     } else if (c.tipo === "ruta") {
-      const base = c.produccion ? tablero.url_prod : tablero.url_dev || "http://localhost:5173";
-      if (c.produccion && !base) { resultados.push({ ...c, ok: false, error: "no hay URL publicada (url_prod) en el tablero" }); falloPersona ||= "Falta la URL publicada: escribila en Plano (campo «La app publicada está en»)."; continue; }
-      const url = base.replace(/\/$/, "") + (c.produccion ? c.ruta || "/" : t.ruta || c.ruta || "/");
+      const entorno = c.entorno || (c.produccion ? "produccion" : "desarrollo");
+      const base = entornosDe(tablero)[entorno]?.url || "";
+      const NOMBRE = { desarrollo: "desarrollo", prueba: "prueba", produccion: "producción" };
+      if (!base && c.opcional) { resultados.push({ ...c, ok: true, omitido: true }); continue; }
+      if (!base) { resultados.push({ ...c, ok: false, error: `no hay URL de ${NOMBRE[entorno]} en el tablero` }); falloPersona ||= `Falta la URL de ${NOMBRE[entorno]}: escribila en Plano, en Entornos.`; continue; }
+      const url = base.replace(/\/$/, "") + (entorno === "desarrollo" ? t.ruta || c.ruta || "/" : c.ruta || "/");
       paso(`pidiendo ${url}`);
       let html = null, error = null;
       try {
@@ -491,7 +552,7 @@ export async function verificarTarea(proyecto, tareaId) {
         html = await resp.text();
         if (!resp.ok) error = `la ruta respondió ${resp.status}`;
       } catch (e) { error = `no se pudo pedir ${url}: ${e.cause?.code || e.message}`; }
-      if (error) { resultados.push({ ...c, ok: false, url, error }); if (c.produccion) falloPersona ||= `${error}. La versión publicada todavía no responde en ${base}: seguí los pasos de DEPLOY.md y verificá de nuevo.`; else fallo ||= `${error}. La app tiene que estar corriendo en ${tablero.url_dev} (si usa otro puerto, cambiá url_dev en plano/construccion.json).`; continue; }
+      if (error) { resultados.push({ ...c, ok: false, url, error }); if (entorno !== "desarrollo") falloPersona ||= `${error}. La versión todavía no responde en ${base} (${NOMBRE[entorno]}): seguí los pasos de DEPLOY.md y verificá de nuevo.`; else fallo ||= `${error}. La app tiene que estar corriendo en ${tablero.url_dev} (si usa otro puerto, cambiá url_dev en plano/construccion.json).`; continue; }
       const faltan = (c.data_plano || []).filter((d) => !new RegExp(`data-plano=["']${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`).test(html));
       const hayAlguno = /data-plano=/.test(html);
       const ok = !faltan.length;
