@@ -542,7 +542,9 @@ export function ejecutar(proyecto, nombre, input, emitir) {
       const motivo = previo?.estado === "devuelta" && previo.comentario ? `Corrección: ${previo.comentario}` : previo?.historial?.length ? "Corrección" : "Generación";
       const r = escribirPantallaPrototipo(proyecto, pantalla, String(input.html || ""), motivo);
       if (!r.ok) return { error: "la pantalla no pasó la verificación", errores: r.errores };
-      const estado = actualizarItemSeguro(proyecto, "prototipo", pantalla.id, { estado: "generada", generada_en: new Date().toISOString(), comentario: undefined, historial: r.historial });
+      // la pantalla pertenece a la versión del roadmap que la lista; si se genera sin haber iniciado la versión, igual queda bajo ella
+      const version = previo?.version || (leerPlano(proyecto).roadmap || []).find((x) => (x.pantallas || []).includes(pantalla.id))?.id;
+      const estado = actualizarItemSeguro(proyecto, "prototipo", pantalla.id, { estado: "generada", generada_en: new Date().toISOString(), comentario: undefined, historial: r.historial, ...(version && !previo?.version ? { version } : {}) });
       emitir("tarjeta", { accion: "actualizar", coleccion: "prototipo", item: estado });
       return { ok: true, archivo: r.archivo };
     }
@@ -586,9 +588,10 @@ export function ejecutar(proyecto, nombre, input, emitir) {
     }
     case "iniciar_prototipo": {
       const plano = leerPlano(proyecto);
-      const v = (plano.roadmap || []).find((x) => x.id === input.version);
-      if (!v) return { error: `no existe la versión ${input.version}` };
-      iniciarPrototipo(proyecto, v);
+      const pedido = String(input.version || "").trim();
+      const v = (plano.roadmap || []).find((x) => x.id === pedido || x.id === `v${pedido}`);
+      if (!v) return { error: `no existe la versión ${input.version}; las del roadmap son: ${(plano.roadmap || []).map((x) => x.id).join(", ")}` };
+      iniciarPrototipo(proyecto, v.id);
       for (const item of leerPlano(proyecto).prototipo || []) emitir("tarjeta", { accion: "actualizar", coleccion: "prototipo", item });
       return { ok: true, pantallas: v.pantallas?.length || 0 };
     }
