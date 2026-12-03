@@ -832,3 +832,47 @@ dialog::backdrop { background: rgba(24, 24, 27, 0.4); }
   .config__control { align-items: stretch; }
   .config__fila input:not(.switch__input), .config__fila select { min-width: 0; width: 100%; }
 }
+
+/* la guía: el proceso como lista de etapas; la actual abierta, las hechas plegadas con su resultado en una línea */
+.guia { max-width: 760px; margin: 0 auto; padding: 8px 0 40px; }
+.guia__cab h2 { font-size: 20px; letter-spacing: -0.02em; margin: 0 0 6px; }
+.guia__cab p { margin: 0 0 22px; font-size: 13.5px; color: var(--gris-500); line-height: 1.55; }
+.guia__etapas { list-style: none; margin: 0; padding: 0; position: relative; }
+.guia__etapas::before { content: ""; position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: var(--gris-200); }
+.guia__etapa { position: relative; padding: 0 0 6px 46px; }
+.guia__cabecera { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; border: 0; background: transparent; color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.guia__num { position: absolute; left: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--blanco); border: 2px solid var(--gris-200); color: var(--gris-500); }
+.guia__num svg { width: 16px; height: 16px; }
+.guia__etapa--hecha .guia__num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.guia__etapa--actual .guia__num { background: var(--primario); border-color: var(--primario); color: var(--primario-texto); }
+.guia__etapa--omitida .guia__num { border-style: dashed; }
+.guia__titulo { font-size: 15px; font-weight: 600; }
+.guia__etapa--pendiente .guia__titulo, .guia__etapa--omitida .guia__titulo { color: var(--gris-500); font-weight: 500; }
+.guia__badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris-500); padding: 2px 7px; border-radius: 999px; background: var(--gris-100); }
+.guia__etapa--actual .guia__badge { background: var(--primario); color: var(--primario-texto); }
+.guia__etapa--hecha .guia__badge { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.guia__resumen { flex: 1; min-width: 0; font-size: 13px; color: var(--gris-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guia__cuerpo { display: none; padding: 2px 0 14px; }
+.guia__etapa--abierta .guia__cuerpo { display: block; }
+.guia__que { margin: 0 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--gris-700, var(--tinta)); }
+.guia__etapa--pendiente .guia__que { color: var(--gris-500); }
+.guia__pasos { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.guia__paso { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--gris-500); }
+.guia__paso--actual { color: var(--tinta); font-weight: 500; }
+.guia__paso--hecha { color: var(--tinta); }
+.guia__marca { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--gris-300); display: grid; place-items: center; }
+.guia__marca svg { width: 12px; height: 12px; }
+.guia__paso--hecha .guia__marca { background: var(--ok); border-color: var(--ok); color: #fff; }
+.guia__paso--actual .guia__marca { border-color: var(--primario); box-shadow: inset 0 0 0 3px var(--blanco), inset 0 0 0 9px var(--primario); }
+.guia__ahora { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--radio); background: var(--gris-50); border: 1px solid var(--gris-100); font-size: 13.5px; line-height: 1.5; }
+.guia__etapa--actual .guia__ahora { border-color: var(--primario); }
+.guia__ahora strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--primario); }
+.guia__etapa--hecha .guia__ahora strong { color: var(--ok); }
+.guia__ahora > span:not(.guia__botones) { flex: 1 1 260px; }
+.guia__botones { display: flex; gap: 6px; }
+.guia__chat { margin: 10px 0 0; font-size: 13px; color: var(--gris-500); }
+.guia__frase { border: 0; background: transparent; padding: 0; font: inherit; color: var(--tinta); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--gris-300); }
+.guia__frase:hover { text-decoration-color: var(--tinta); }
+.guia__salida { margin: 10px 0 0; font-size: 12.5px; color: var(--gris-500); padding-left: 12px; border-left: 2px solid var(--gris-200); }
+.siguiente__guia { border: 0; background: transparent; padding: 0 2px; font: inherit; font-size: 13px; color: var(--gris-500); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.siguiente__guia:hover { color: var(--tinta); }
