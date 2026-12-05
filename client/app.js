@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=74";
-import { Marked } from "./vendor/marked.js?v=74";
-import DOMPurify from "./vendor/purify.js?v=74";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=75";
+import { Marked } from "./vendor/marked.js?v=75";
+import DOMPurify from "./vendor/purify.js?v=75";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -2415,7 +2415,7 @@ async function verificarAhora() {
 }
 
 const ESTADO_TAREA = () => ({ pendiente: t("pendiente"), en_curso: t("el agente la está haciendo"), hecha: t("hecha, para revisar"), verificando: t("verificando…"), aprobada: t("aprobada"), devuelta: t("devuelta") });
-const TIPO_TAREA = () => ({ cimientos: t("Cimientos"), entidad: t("Datos"), pantalla: t("Pantalla"), integracion: t("Integración"), recorrido: t("Recorrido"), publicacion: t("Publicación") });
+const TIPO_TAREA = () => ({ cimientos: t("Cimientos"), entidad: t("Datos"), pantalla: t("Pantalla"), integracion: t("Integración"), recorrido: t("Recorrido"), prueba: t("Prueba"), publicacion: t("Producción") });
 
 function renderConstruccion() {
   const wrap = document.createElement("div");
@@ -2454,9 +2454,8 @@ function renderConstruccion() {
     <div class="constr__turno constr__turno--${tono}"><div>${ahora}</div>${botonVerificar ? `<button type="button" class="btn btn--chico btn--secundario constr__verificar-ahora">${t("Verificar ahora")}</button>` : ""}</div>
     <div class="constr__como">
       <p>${t("Abrí la carpeta")} <code>${esc(tab.carpeta_app)}</code> ${t("del proyecto en Claude Code (o el agente que uses) y decile:")} <button type="button" class="constr__copiar" title="${esc(t("Copiar"))}"><code>${esc(comando)}</code></button>. ${t("El contrato está en")} <code>AGENTS.md</code>; ${t("el agente marca cada tarea en")} <code>plano/construccion.json</code> ${t("y Plano la verifica sola. A vos te llegan las pantallas para aprobar.")}</p>
-      <label>${t("La app de desarrollo corre en")} <input class="constr__url" data-campo="url_dev" value="${esc(tab.url_dev || "")}" spellcheck="false"><span class="constr__guardado" hidden>${t("guardado")}</span></label>
-      <label>${t("La app publicada está en")} <input class="constr__url" data-campo="url_prod" value="${esc(tab.url_prod || "")}" placeholder="https://…" spellcheck="false"><span class="constr__guardado" hidden>${t("guardado")}</span></label>
     </div>
+    <div class="constr__entornos">${renderEntornos(tab)}</div>
     <div class="constr__repo">${renderRepositorio()}</div>
     <details class="constr__mas constr__registro" ${registroAbierto ? "open" : ""}><summary>${t("Registro")} (${(tab.registro || []).length})</summary><ol class="constr__eventos">${[...(tab.registro || [])].reverse().slice(0, 40).map((e) => `<li class="constr__evento constr__evento--${esc(e.quien)}"><time>${esc(hace(e.ts) || "")}</time><span class="constr__quien">${esc(e.quien === "plano" ? "Plano" : e.quien === "agente" ? t("agente") : t("vos"))}</span><span>${esc(e.texto)}</span></li>`).join("") || `<li class="constr__evento"><span>${t("Todavía no pasó nada.")}</span></li>`}</ol></details>`;
   cab.querySelector(".constr__copiar").onclick = (e) => { navigator.clipboard?.writeText(comando); e.currentTarget.classList.add("constr__copiar--ok"); setTimeout(() => e.currentTarget?.classList.remove("constr__copiar--ok"), 900); };
@@ -2464,12 +2463,7 @@ function renderConstruccion() {
   cab.querySelector(".constr__verificar-ahora")?.addEventListener("click", verificarAhora);
   cab.querySelector(".constr__registro").addEventListener("toggle", (e) => { registroAbierto = e.target.open; });
   enlazarRepositorio(cab.querySelector(".constr__repo"));
-  // la URL se guarda sola mientras se escribe, sin botón
-  for (const url of cab.querySelectorAll(".constr__url")) {
-    const guardado = url.nextElementSibling;
-    let relojUrl = null;
-    url.oninput = () => { clearTimeout(relojUrl); relojUrl = setTimeout(async () => { if (await ajustarConstruccion({ [url.dataset.campo]: url.value })) { guardado.hidden = false; setTimeout(() => { guardado.hidden = true; }, 1200); } }, 600); };
-  }
+  enlazarEntornos(cab.querySelector(".constr__entornos"));
   wrap.append(cab);
 
   // el tablero: primero lo que espera a la persona, después lo que está en movimiento, después lo pendiente, y al final lo aprobado
@@ -2499,6 +2493,7 @@ function renderTarea(x, tab) {
   const TT = TIPO_TAREA();
   const bloqueada = (x.depende_de || []).filter((d) => tab.tareas.find((y) => y.id === d)?.estado !== "aprobada");
   const paraPersona = x.estado === "hecha" && x.verificacion?.ok && (x.criterios || []).some((c) => c.tipo === "persona");
+  const urlEntorno = x.tipo === "prueba" ? tab.entornos?.prueba?.url : x.tipo === "publicacion" ? tab.entornos?.produccion?.url : "";
   const ver = x.verificacion;
   det.innerHTML = `
     <header class="constr__det-cab">
@@ -2508,7 +2503,7 @@ function renderTarea(x, tab) {
     ${x.estado === "devuelta" && x.comentario ? `<p class="constr__devuelta">${esc(x.comentario)}</p>` : ""}
     ${bloqueada.length && x.estado === "pendiente" ? `<p class="constr__nota">${t("Espera a:")} ${bloqueada.map((d) => esc(tab.tareas.find((y) => y.id === d)?.titulo || d)).join(", ")}</p>` : ""}
     ${x.verificacion?.esperandoPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que hacer")}</strong><p>${esc(x.verificacion.esperandoPersona)}</p><span>${t("Los pasos están en {f}. Cuando termines, apretá Verificar de nuevo.", { f: `${esc(tab.carpeta_app)}/DEPLOY.md` })}</span></div>` : ""}
-    ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que mirar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
+    ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que mirar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}${urlEntorno ? `<p><a href="${esc(urlEntorno)}" target="_blank" rel="noopener">${esc(urlEntorno)}</a></p>` : ""}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
     <div class="constr__visor"></div>
     ${renderNotas(x.notas)}
     ${ver ? `<h4>${t("Verificación de Plano")} <small>${esc(cuandoMensaje(new Date(ver.ts).getTime()))}</small></h4><ul class="constr__verif">${ver.resultados.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "mal" : "persona"}"><span>${c.ok === true ? "✓" : c.ok === false ? "✗" : "👁"}</span><div><strong>${esc(c.tipo === "comando" ? c.comando || c.que : c.tipo === "ruta" ? (c.url || c.ruta) : c.tipo === "archivos" ? t("archivos declarados") : c.tipo === "marcas" ? t("marcas del Plano en el código") : c.texto || c.tipo)}</strong>${c.salteado ? ` <em>${t("salteado")}: ${esc(c.salteado)}</em>` : ""}${c.faltan?.length ? `<div class="constr__faltan">${t("Faltan")}: ${c.faltan.map(esc).join(", ")}</div>` : ""}${c.error ? `<div class="constr__faltan">${esc(c.error)}</div>` : ""}${c.ok === false && c.salida ? `<pre>${esc(c.salida.slice(-1200))}</pre>` : ""}</div></li>`).join("")}</ul>` : ""}
@@ -2568,7 +2563,7 @@ function renderComparacion(x, tab) {
   const p = (plano.pantallas || []).find((y) => y.id === (x.referencias?.pantallas || [])[0]);
   const disp = dispositivosDe(p);
   const marcoActual = disp.includes(marcoConstr) ? marcoConstr : disp[0];
-  const urlApp = (tab.url_dev || "http://localhost:5173").replace(/\/$/, "") + (x.ruta || "/");
+  const urlApp = (tab.entornos?.desarrollo?.url || "http://localhost:5173").replace(/\/$/, "") + (x.ruta || "/");
   const urlProto = `/prototipo/${esc(proyecto.id)}/${esc(p?.id || "")}.html?celular=1`;
   const div = document.createElement("div");
   div.className = "constr__comparar";
@@ -2641,6 +2636,40 @@ function ponerProyectoEnBarra(p, texto = null) {
     ...proyectosRecientes.slice(0, 12).map((x) => ({ texto: x.nombre, activo: x.id === p?.id, fn: () => { if (x.id !== p?.id) { history.pushState({}, "", `?p=${x.id}`); abrirProyecto(x.id); } } })),
     { texto: t("Todos los proyectos"), fn: () => $("#volver").click() },
   ]);
+}
+
+// ---------- los entornos ----------
+// Desarrollo (la máquina de la persona), prueba (donde prueba cada versión antes de publicarla) y producción (la gente).
+// Cada uno dice qué versión tiene y desde cuándo; prueba y producción se pueden apagar, y entonces su tarea no existe.
+function renderEntornos(tab) {
+  const E = tab.entornos || {}, nativo = (tab.tipo_app || "web") !== "web";
+  const tareaDe = (tipo) => (tab.tareas || []).find((x) => x.tipo === tipo);
+  const estadoDe = (e, tipo) => {
+    const tarea = tareaDe(tipo);
+    if (E[e]?.usar === false) return `<span class="entorno__estado entorno__estado--apagado">${t("no se usa")}</span>`;
+    if (E[e]?.version && E[e].version === tab.version) return `<span class="entorno__estado entorno__estado--ok">${t("tiene la {v} desde {d}", { v: E[e].version, d: cuandoMensaje(new Date(E[e].desde).getTime()) })}</span>`;
+    const base = E[e]?.version ? t("tiene la {v}", { v: E[e].version }) : t("todavía nada");
+    const paso = !tarea ? "" : tarea.estado === "aprobada" ? "" : tarea.estado === "hecha" ? ` · ${t("la {v} espera tu aprobación", { v: tab.version })}` : tarea.estado === "en_curso" ? ` · ${t("el agente está dejando la {v}", { v: tab.version })}` : tarea.estado === "devuelta" ? ` · ${t("la {v} está devuelta", { v: tab.version })}` : ` · ${t("la {v} llega con la tarea «{t}»", { v: tab.version, t: tarea.titulo })}`;
+    return `<span class="entorno__estado">${esc(base)}${esc(paso)}</span>`;
+  };
+  const sw = (e) => `<label class="switch entorno__usar" title="${esc(t("Usar este entorno en el proyecto"))}"><input type="checkbox" class="switch__input" data-entorno="${e}" ${E[e]?.usar === false ? "" : "checked"}><i class="switch__pista"></i></label>`;
+  const url = (e, ph) => `<input class="constr__url entorno__url" data-entorno="${e}" value="${esc(E[e]?.url || "")}" placeholder="${esc(ph)}" spellcheck="false" ${E[e]?.usar === false ? "disabled" : ""}><span class="constr__guardado" hidden>${t("guardado")}</span>`;
+  const instalable = (() => { const x = tareaDe("prueba"); const a = (x?.archivos || []).find((f) => /\.(apk|aab|ipa|exe|msi|dmg|pkg|AppImage|deb|rpm|zip)$/i.test(f)); return a ? `<code>${esc(a)}</code>` : `<span class="entorno__nota">${t("lo produce la tarea de prueba; el agente anota el archivo")}</span>`; })();
+  return `
+    <div class="entorno"><span class="entorno__nombre">${t("Desarrollo")}</span><span class="entorno__campo">${url("desarrollo", "http://localhost:5173")}</span><span class="entorno__estado">${t("tu máquina; acá trabaja el agente")}</span></div>
+    <div class="entorno"><span class="entorno__nombre">${t("Prueba")}</span><span class="entorno__campo">${sw("prueba")}${nativo ? (E.prueba?.usar === false ? "" : instalable) : url("prueba", "https://prueba.…")}</span>${estadoDe("prueba", "prueba")}</div>
+    <div class="entorno"><span class="entorno__nombre">${t("Producción")}</span><span class="entorno__campo">${sw("produccion")}${url("produccion", nativo ? t("enlace de descarga o de la tienda (opcional)") : "https://…")}</span>${estadoDe("produccion", "publicacion")}</div>`;
+}
+function enlazarEntornos(cont) {
+  if (!cont) return;
+  // la URL se guarda sola mientras se escribe, sin botón
+  for (const url of cont.querySelectorAll(".entorno__url")) {
+    const guardado = url.nextElementSibling;
+    let reloj = null;
+    url.oninput = () => { clearTimeout(reloj); reloj = setTimeout(async () => { if (await ajustarConstruccion({ entornos: { [url.dataset.entorno]: { url: url.value } } })) { guardado.hidden = false; setTimeout(() => { guardado.hidden = true; }, 1200); } }, 600); };
+  }
+  // prender o apagar un entorno vuelve a derivar las tareas: se redibuja todo
+  for (const c of cont.querySelectorAll(".entorno__usar input")) c.onchange = async () => { c.disabled = true; await ajustarConstruccion({ entornos: { [c.dataset.entorno]: { usar: c.checked } } }); renderContenido(); renderSiguiente(); };
 }
 
 // ---------- el repositorio remoto ----------
