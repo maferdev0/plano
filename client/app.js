@@ -52,6 +52,7 @@ let tareaActiva = null;    // tarea abierta en la pestaña Construcción
 let relojConstruccion = null;
 let construccionActividad = null; // qué está verificando Plano ahora mismo (lo manda el servidor)
 let repositorio = null; // estado del repo git del proyecto (remoto, rama, commits sin subir)
+let construccionEsperada = false; // el proyecto tiene tablero, aunque todavía no haya llegado
 let construccionResumen = null;   // resumen calculado en el servidor (tiempos, tareas libres)
 let registroAbierto = false;
 let vista = localStorage.getItem("plano.vista") || (window.innerWidth >= 1100 ? "dividida" : "completa");
@@ -426,6 +427,7 @@ async function abrirProyecto(id) {
   roadmapUso = datos.roadmapUso || null;
   construible = datos.construible || null;
   construccion = null; tareaActiva = null; repositorio = null;
+  construccionEsperada = Boolean(datos.construccion); // el tablero se carga aparte; mientras tanto la pestaña puede esperar
   if (datos.construccion) cargarConstruccion();
   cargarRevisiones();
   ponerProyectoEnBarra(proyecto);
@@ -1007,7 +1009,8 @@ function renderPestanas(subio) {
   }
   const visibles = [["guia", "Guía"], ...COLECCIONES.filter(([clave]) => clave === "identidad" || cantidad(clave))];
   if (construccion) visibles.push(["construccion", "Construcción"]);
-  if (!visibles.some(([c]) => c === pestanaActiva)) pestanaActiva = "guia";
+  // la construcción llega después (se carga aparte): si la URL la pide, se espera en vez de volver a la guía
+  if (!visibles.some(([c]) => c === pestanaActiva) && !(pestanaActiva === "construccion" && construccionEsperada)) pestanaActiva = "guia";
   for (const [clave, titulo] of visibles) {
     const b = document.createElement("button");
     b.type = "button";
