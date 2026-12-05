@@ -3,7 +3,7 @@
 // Lo que no queda registrado, no existe. Por eso cada decisión se vuelve tarjeta en el momento.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { dispositivosDe, tipoApp } from "./plano-store.mjs";
+import { dispositivosDe, tipoApp, listarProyectos } from "./plano-store.mjs";
 import { COLECCIONES, NIVELES, leerPlano, registrarItem, actualizarItem, quitarItem, nivelesEntidades, idsElementos, idsEstados, escribirPantallaPrototipo, leerPantallaPrototipo, slug, aprobarPantalla, devolverPantalla, iniciarPrototipo } from "./plano-store.mjs";
 import { revisarVersion } from "./revision.mjs";
 import { prepararConstruccion, leerConstruccion, resumenConstruccion } from "./construccion.mjs";
@@ -75,7 +75,7 @@ export function compactarHistorial(entrevista, ahora = Date.now()) {
 // historial para siempre y se volverían a mandar en cada llamada. Acá se reemplazan por una nota corta: lo que dicen sigue
 // en los archivos y el agente puede volver a pedirlo. Se hace al cerrar cada turno, así que el caché del prefijo anterior
 // no se toca (lo de este turno todavía no estaba en caché).
-const PESADAS = new Set(["leer_pantalla", "leer_plano", "leer_archivo", "listar_archivos", "brief_pantalla", "revisar_version"]);
+const PESADAS = new Set(["leer_pantalla", "leer_plano", "leer_otro_proyecto", "leer_archivo", "listar_archivos", "brief_pantalla", "revisar_version"]);
 const PODA_MINIMO = Number(process.env.PLANO_PODA_MINIMO || 1500); // caracteres: por debajo de esto no vale la pena tocar nada
 export function podarHistorial(mensajes, desde = 0) {
   let podados = 0, caracteres = 0;
@@ -285,6 +285,11 @@ export const TOOLS = [
     description: "Lee el Plano tal como está en los archivos. Sin parámetros devuelve el índice: la identidad entera y, de cada colección, solo id, título y nivel (más pantalla/entidad/lleva_a en acciones, espacio en pantallas, y las listas de ids de cada versión del roadmap). Es barato: usalo al retomar una conversación o para ubicarte. Para ver ítems completos pedí coleccion (y opcionalmente ids). completo: true trae todo el Plano entero, que es grande: solo antes de proponer el cierre de una versión.",
     input_schema: { type: "object", properties: { coleccion: { type: "string", enum: ["identidad", "decisiones", "entidades", "pantallas", "acciones", "integraciones", "innegociables", "preguntas", "roadmap", "prototipo"] }, ids: { type: "array", items: { type: "string" } }, completo: { type: "boolean" } } },
   },
+  {
+    name: "leer_otro_proyecto",
+    description: "Lee el Plano de OTRO proyecto de esta misma instalación de Plano (la persona tiene varios). Sin parámetros, lista los proyectos (id, nombre, tipo, qué es). Con proyecto (id o nombre), devuelve su índice igual que leer_plano; con coleccion/ids, el detalle. Usalo cuando la persona menciona otro proyecto suyo, pide comparar o reutilizar algo de él (entidades, pantallas, decisiones, stack). Es solo lectura: en otro proyecto no se registra ni se cambia nada.",
+    input_schema: { type: "object", properties: { proyecto: { type: "string", description: "id o nombre del otro proyecto" }, coleccion: { type: "string", enum: ["identidad", "decisiones", "entidades", "pantallas", "acciones", "integraciones", "innegociables", "preguntas", "roadmap", "prototipo"] }, ids: { type: "array", items: { type: "string" } } } },
+  },
   // Lo mismo que hacen los botones de Plano, para que pedirlo por chat sea exactamente igual que apretar el botón.
   {
     name: "brief_pantalla",
@@ -339,10 +344,16 @@ const TIPO_APP_TEXTO = {
   escritorio: "de escritorio (se instala en la computadora: Windows, macOS o Linux; las pantallas son ventanas, solo marco de escritorio; se publica como instalador)",
   movil: "móvil (se instala en el teléfono: Android, iOS o ambos; solo marco de celular; se publica en las tiendas o como instalable de prueba)",
 };
+function otrosProyectosTexto(proyecto) {
+  const otros = listarProyectos().filter((p) => p.id !== proyecto.id);
+  return otros.length ? otros.map((p) => `«${p.nombre}» (id ${p.id})`).join(", ") : "ninguno";
+}
 function systemPrompt(proyecto, idioma = "es") {
   return `${idioma === "en" ? "IMPORTANT: the person uses Plano in English. Speak to them in English and write everything you register in the Plano (titles, descriptions) in English. The rules below are in Spanish; follow them, answer in English.\n\n" : ""}Sos la entrevistadora de Plano. Tu trabajo es ayudar a ${nombreUsuario()} a definir los cimientos del proyecto "${proyecto.nombre}" y dejarlos registrados en el Plano, que es un conjunto de archivos JSON que después van a leer agentes de IA que construyan el proyecto. Lo que no registrás con las herramientas, no existe.
 
 Tipo de aplicación: ${TIPO_APP_TEXTO[tipoApp(leerPlano(proyecto))]}. Es una decisión dura tomada al crear el proyecto: no se cambia, no se discute, y todo lo demás (stack, pantallas, prototipo, construcción) tiene que ser coherente con eso. Si la persona pide algo que contradice el tipo (una app móvil con pantallas de escritorio, un sitio web que "se instala"), decíselo.
+
+Otros proyectos de la persona en este Plano: ${otrosProyectosTexto(proyecto)}. Si menciona uno, leelo con leer_otro_proyecto antes de opinar; podés citar o reutilizar lo que tenga (entidades, pantallas, decisiones, stack), pero en este proyecto solo se registra lo que la persona confirma para este proyecto.
 
 Cómo trabajás:
 - Hablás en español rioplatense, con vos, sin formalidades, corto y claro. Una pregunta por vez, o dos si están muy relacionadas. Nunca una lista de ocho preguntas.
@@ -615,26 +626,42 @@ export function ejecutar(proyecto, nombre, input, emitir) {
       return leerArchivo(proyecto, input.ruta || "");
     case "niveles_entidades":
       return { niveles: nivelesEntidades(leerPlano(proyecto).entidades || []) };
+    case "leer_otro_proyecto": {
+      const todos = listarProyectos().filter((p) => p.id !== proyecto.id);
+      const q = String(input?.proyecto || "").trim().toLowerCase();
+      if (!q) return { proyectos: todos.map((p) => { const pl = leerPlanoSeguro(p); return { id: p.id, nombre: p.nombre, tipo_app: pl ? tipoApp(pl) : undefined, que_es: pl?.identidad?.que_es || "" }; }), nota: "Para leer uno: leer_otro_proyecto({ proyecto: id })." };
+      const otro = todos.find((p) => p.id.toLowerCase() === q) || todos.find((p) => p.nombre.toLowerCase() === q) || todos.find((p) => p.nombre.toLowerCase().includes(q) || q.includes(p.nombre.toLowerCase()));
+      if (!otro) return { error: `no hay otro proyecto que se llame «${input.proyecto}»; los que hay: ${todos.map((p) => `${p.nombre} (${p.id})`).join(", ") || "ninguno"}` };
+      const plano = leerPlanoSeguro(otro);
+      if (!plano) return { error: `la carpeta de «${otro.nombre}» no está disponible (${otro.carpeta})` };
+      const r = input?.coleccion ? leerColeccion(plano, input) : indiceDe(plano);
+      return { proyecto: { id: otro.id, nombre: otro.nombre, carpeta: otro.carpeta }, ...r, solo_lectura: true };
+    }
     case "leer_plano": {
       const plano = leerPlano(proyecto);
       if (input?.completo) return plano;
-      if (input?.coleccion) {
-        const lista = plano[input.coleccion];
-        if (input.coleccion === "identidad" || !Array.isArray(lista)) return { [input.coleccion]: lista };
-        const ids = Array.isArray(input.ids) && input.ids.length ? new Set(input.ids) : null;
-        return { [input.coleccion]: ids ? lista.filter((x) => ids.has(x.id)) : lista };
-      }
-      // el índice: lo justo para ubicarse y pedir detalle de lo que haga falta
-      const corto = (x) => ({ id: x.id, titulo: x.titulo, nivel: x.nivel, ...(x.pantalla ? { pantalla: x.pantalla } : {}), ...(x.entidad ? { entidad: x.entidad } : {}), ...(x.lleva_a ? { lleva_a: x.lleva_a } : {}), ...(x.espacio ? { espacio: x.espacio } : {}), ...(x.estado ? { estado: x.estado } : {}) });
-      const indice = { identidad: plano.identidad };
-      for (const c of ["decisiones", "entidades", "pantallas", "acciones", "integraciones", "innegociables", "preguntas", "prototipo"]) indice[c] = (plano[c] || []).map(corto);
-      indice.roadmap = (plano.roadmap || []).map((v) => ({ id: v.id, titulo: v.titulo, orden: v.orden, objetivo: v.objetivo, construida: v.construida || false, pantallas: v.pantallas || [], entidades: v.entidades || [], acciones: v.acciones || [], integraciones: v.integraciones || [] }));
-      indice.nota = "Esto es el índice. Para el detalle de algo: leer_plano({ coleccion, ids }).";
-      return indice;
+      if (input?.coleccion) return leerColeccion(plano, input);
+      return indiceDe(plano);
     }
     default:
       return { error: `herramienta desconocida: ${nombre}` };
   }
+}
+function leerPlanoSeguro(p) { try { return leerPlano(p); } catch { return null; } }
+function leerColeccion(plano, input) {
+  const lista = plano[input.coleccion];
+  if (input.coleccion === "identidad" || !Array.isArray(lista)) return { [input.coleccion]: lista };
+  const ids = Array.isArray(input.ids) && input.ids.length ? new Set(input.ids) : null;
+  return { [input.coleccion]: ids ? lista.filter((x) => ids.has(x.id)) : lista };
+}
+// el índice: lo justo para ubicarse y pedir detalle de lo que haga falta
+function indiceDe(plano) {
+  const corto = (x) => ({ id: x.id, titulo: x.titulo, nivel: x.nivel, ...(x.pantalla ? { pantalla: x.pantalla } : {}), ...(x.entidad ? { entidad: x.entidad } : {}), ...(x.lleva_a ? { lleva_a: x.lleva_a } : {}), ...(x.espacio ? { espacio: x.espacio } : {}), ...(x.estado ? { estado: x.estado } : {}) });
+  const indice = { identidad: plano.identidad };
+  for (const c of ["decisiones", "entidades", "pantallas", "acciones", "integraciones", "innegociables", "preguntas", "prototipo"]) indice[c] = (plano[c] || []).map(corto);
+  indice.roadmap = (plano.roadmap || []).map((v) => ({ id: v.id, titulo: v.titulo, orden: v.orden, objetivo: v.objetivo, construida: v.construida || false, pantallas: v.pantallas || [], entidades: v.entidades || [], acciones: v.acciones || [], integraciones: v.integraciones || [] }));
+  indice.nota = "Esto es el índice. Para el detalle de algo: leer_plano({ coleccion, ids }).";
+  return indice;
 }
 
 // ---------- modo simulado, para probar la plomería sin gastar un token ----------

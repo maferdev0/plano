@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=76";
-import { Marked } from "./vendor/marked.js?v=76";
-import DOMPurify from "./vendor/purify.js?v=76";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=77";
+import { Marked } from "./vendor/marked.js?v=77";
+import DOMPurify from "./vendor/purify.js?v=77";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -84,6 +84,7 @@ const TEMAS = [
 
 let refrescoInicio = null;
 async function mostrarProyectos() {
+  guardarBorrador();
   proyecto = null;
   clearInterval(refrescoInicio);
   refrescoInicio = setInterval(() => { if (!$("#vista-proyectos").hidden && !document.hidden) mostrarProyectos(); else clearInterval(refrescoInicio); }, 5000);
@@ -229,6 +230,7 @@ function renderIdiomas() {
 const SECCIONES_CONFIG = ["apariencia", "avisos", "cuenta", "modelos", "acerca"];
 let seccionConfig = "apariencia";
 async function mostrarConfig(seccion) {
+  guardarBorrador();
   proyecto = null;
   ponerProyectoEnBarra(null, t("Configuración"));
   marcarLateral("config");
@@ -413,10 +415,13 @@ $("#abrir-uso").onclick = () => { history.pushState({}, "", "?uso="); mostrarUso
 
 // ---------- pantalla de trabajo ----------
 async function abrirProyecto(id) {
+  guardarBorrador(); // lo que quedó escrito en el proyecto anterior, con el proyecto anterior
+  if (proyecto?.id !== id) { entrada.value = ""; ajustarEntrada(); }
   const r = await fetch(`/api/proyectos/${id}`);
   if (!r.ok) { history.replaceState({}, "", "/"); return mostrarProyectos(); }
   const datos = await r.json();
   proyecto = datos.proyecto;
+  restaurarBorrador(id);
   plano = datos.plano;
   roadmapUso = datos.roadmapUso || null;
   construible = datos.construible || null;
@@ -719,7 +724,17 @@ function mostrarPensando(div) {
 // La caja de texto arranca de una línea y crece con el contenido, hasta un tope.
 const entrada = $("#entrada");
 function ajustarEntrada() { entrada.style.height = "auto"; entrada.style.height = Math.min(entrada.scrollHeight, 160) + "px"; }
-entrada.addEventListener("input", () => { ajustarEntrada(); actualizarSelector(); });
+entrada.addEventListener("input", () => { ajustarEntrada(); actualizarSelector(); guardarBorrador(); });
+// Lo escrito y no mandado es un borrador del proyecto: cambiar de proyecto o recargar no lo pierde ni lo mezcla con otro.
+const claveBorrador = (id) => `plano.borrador.${id}`;
+function guardarBorrador() {
+  if (!proyecto) return;
+  const v = entrada.value;
+  if (v.trim()) localStorage.setItem(claveBorrador(proyecto.id), v); else localStorage.removeItem(claveBorrador(proyecto.id));
+  const marca = document.querySelector(`.lateral__proyecto[data-id="${proyecto.id}"] .lateral__borrador`);
+  if (marca) marca.hidden = !v.trim();
+}
+function restaurarBorrador(id) { entrada.value = localStorage.getItem(claveBorrador(id)) || ""; ajustarEntrada(); }
 entrada.addEventListener("keydown", (e) => {
   if (selectorAbierto()) {
     if (e.key === "ArrowDown") { e.preventDefault(); moverSelector(1); return; }
@@ -823,6 +838,7 @@ $("#form-mensaje").addEventListener("submit", async (e) => {
   const texto = entrada.value.trim();
   if (!texto) return;
   entrada.value = "";
+  guardarBorrador();
   ajustarEntrada();
   cerrarSelector();
   await enviarTexto(texto);
@@ -2348,6 +2364,7 @@ function renderLienzo() {
 const TIPO_TEXTO = { entrevista: t("Entrevista"), roadmap: t("Roadmap"), prototipo: t("Pantalla nueva"), revision: t("Revisión de pantalla") };
 let usoDatos = null;
 async function mostrarUso(idProyecto) {
+  guardarBorrador();
   proyecto = null;
   ponerProyectoEnBarra(null, t("Uso"));
   marcarLateral("uso");
@@ -2781,7 +2798,7 @@ function renderLateralProyectos(lista) {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.type = "button"; b.className = "lateral__proyecto" + (proyecto?.id === p.id ? " lateral__proyecto--activo" : ""); b.dataset.id = p.id; b.title = p.carpeta;
-    b.innerHTML = `<span>${esc(p.nombre)}</span>${p.trabajando ? '<span class="lateral__punto"></span>' : ""}`;
+    b.innerHTML = `<span>${esc(p.nombre)}</span>${p.trabajando ? '<span class="lateral__punto"></span>' : ""}<span class="lateral__borrador" ${localStorage.getItem(claveBorrador(p.id)) ? "" : "hidden"} title="${esc(t("Hay un mensaje sin mandar"))}">${t("borrador")}</span>`;
     b.onclick = () => { cerrarSiAngosta(); if (proyecto?.id === p.id) return; history.pushState({}, "", `?p=${p.id}`); abrirProyecto(p.id); };
     li.append(b); ul.append(li);
   }
