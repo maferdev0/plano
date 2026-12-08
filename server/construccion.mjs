@@ -541,7 +541,7 @@ export async function verificarTarea(proyecto, tareaId) {
       const base = entornosDe(tablero)[entorno]?.url || "";
       const NOMBRE = { desarrollo: "desarrollo", prueba: "prueba", produccion: "producción" };
       if (!base && c.opcional) { resultados.push({ ...c, ok: true, omitido: true }); continue; }
-      if (!base) { resultados.push({ ...c, ok: false, error: `no hay URL de ${NOMBRE[entorno]} en el tablero` }); falloPersona ||= `Falta la URL de ${NOMBRE[entorno]}: escribila en Plano, en Entornos.`; continue; }
+      if (!base) { resultados.push({ ...c, ok: false, error: `no hay URL de ${NOMBRE[entorno]} en el tablero` }); falloPersona ||= `Falta la URL de ${NOMBRE[entorno]}: escríbala en Plano, en Entornos.`; continue; }
       const url = base.replace(/\/$/, "") + (entorno === "desarrollo" ? t.ruta || c.ruta || "/" : c.ruta || "/");
       paso(`pidiendo ${url}`);
       let html = null, error = null;
@@ -552,7 +552,7 @@ export async function verificarTarea(proyecto, tareaId) {
         html = await resp.text();
         if (!resp.ok) error = `la ruta respondió ${resp.status}`;
       } catch (e) { error = `no se pudo pedir ${url}: ${e.cause?.code || e.message}`; }
-      if (error) { resultados.push({ ...c, ok: false, url, error }); if (entorno !== "desarrollo") falloPersona ||= `${error}. La versión todavía no responde en ${base} (${NOMBRE[entorno]}): seguí los pasos de DEPLOY.md y verificá de nuevo.`; else fallo ||= `${error}. La app tiene que estar corriendo en ${tablero.url_dev} (si usa otro puerto, cambiá url_dev en plano/construccion.json).`; continue; }
+      if (error) { resultados.push({ ...c, ok: false, url, error }); if (entorno !== "desarrollo") falloPersona ||= `${error}. La versión todavía no responde en ${base} (${NOMBRE[entorno]}): siga los pasos de DEPLOY.md y verifique de nuevo.`; else fallo ||= `${error}. La app tiene que estar corriendo en ${tablero.url_dev} (si usa otro puerto, cambie url_dev en plano/construccion.json).`; continue; }
       const faltan = (c.data_plano || []).filter((d) => !new RegExp(`data-plano=["']${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`).test(html));
       const hayAlguno = /data-plano=/.test(html);
       const ok = !faltan.length;

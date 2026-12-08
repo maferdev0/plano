@@ -1,7 +1,7 @@
 # Compila los instaladores de Plano y los publica como release de GitHub.
 # El release se llama por la versión de package.json (no por el tag): el tag tiene que ser la misma versión, si no el
 # instalador queda bajo otro nombre y la app instalada no se entera.
-# Se dispara con un tag v* (por ejemplo: git tag v0.3.2 && git push --tags) o a mano desde la pestaña Actions.
+# Se dispara con un tag v* (por ejemplo: git tag v0.3.3 && git push --tags) o a mano desde la pestaña Actions.
 # La app instalada lee estos releases para actualizarse sola (electron-updater).
 name: Release
 
@@ -37,9 +37,28 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Compilar y publicar
+      - name: Compilar y subir (como borrador)
         run: npx electron-builder ${{ matrix.args }} --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # cada sistema sube lo suyo a un borrador (releaseType "draft" en package.json); el trabajo "publicar" lo
+          # publica recién cuando están los tres, así la app nunca ve un release a medio subir
           # Sin firma por ahora. Cuando haya certificado: CSC_LINK y CSC_KEY_PASSWORD (Windows/macOS), y APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID para notarizar en macOS.
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+  publicar:
+    name: Publicar el release
+    needs: instaladores
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar el borrador de esta versión
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          version=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://raw.githubusercontent.com/$REPO/${{ github.sha }}/package.json" | python3 -c "import sys,json;print(json.load(sys.stdin)['version'])")
+          id=$(gh api "repos/$REPO/releases" --jq ".[] | select(.draft==true and .tag_name==\"v$version\") | .id" | head -1)
+          if [ -z "$id" ]; then echo "No hay borrador v$version"; exit 1; fi
+          n=$(gh api "repos/$REPO/releases/$id" --jq '.assets | map(select(.name=="latest.yml" or .name=="latest-mac.yml" or .name=="latest-linux.yml")) | length')
+          if [ "$n" != "3" ]; then echo "Faltan archivos del release ($n de 3 latest*.yml)"; exit 1; fi
+          gh api -X PATCH "repos/$REPO/releases/$id" -F draft=false -F prerelease=false --jq '.html_url'

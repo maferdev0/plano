@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/iconos/favicon-16x16.png" />
   <link rel="icon" type="image/svg+xml" href="/iconos/logo.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="/iconos/icono-192.png" />
-  <link rel="stylesheet" href="/estilos.css?v=80" />
+  <link rel="stylesheet" href="/estilos.css?v=81" />
   <script>
     document.documentElement.dataset.tema = localStorage.getItem("plano.tema") || "grafito";
     document.documentElement.dataset.modo = localStorage.getItem("plano.modo") || "sistema";
@@ -83,7 +83,7 @@
       <section class="config__seccion" data-seccion="apariencia">
         <h2 data-t>Apariencia</h2>
         <div class="config__fila">
-          <div class="config__texto"><strong data-t>Tema</strong><span data-t>Color de tus globos y botones, y color de los globos de la IA.</span></div>
+          <div class="config__texto"><strong data-t>Tema</strong><span data-t>Color de sus globos y botones, y color de los globos de la IA.</span></div>
           <div class="temas" id="temas"></div>
         </div>
         <div class="config__fila">
@@ -91,7 +91,7 @@
           <div class="segmentos" id="modos"></div>
         </div>
         <div class="config__fila">
-          <div class="config__texto"><strong data-t>Idioma</strong><span data-t>El de la interfaz y el que usa el agente con vos. Por defecto, el del sistema.</span></div>
+          <div class="config__texto"><strong data-t>Idioma</strong><span data-t>El de la interfaz y el que usa el agente con usted. Por defecto, el del sistema.</span></div>
           <div class="segmentos" id="idiomas"></div>
         </div>
       </section>
@@ -103,7 +103,7 @@
       <section class="config__seccion" data-seccion="cuenta">
         <h2 data-t>Cuenta</h2>
         <div class="config__fila">
-          <div class="config__texto"><strong data-t>Tu nombre</strong><span data-t>Cómo te llama la entrevistadora.</span></div>
+          <div class="config__texto"><strong data-t>Nombre</strong><span data-t>Cómo lo llama la entrevistadora.</span></div>
           <div class="config__control"><input name="usuario" maxlength="60" /><span class="config__estado" data-estado="usuario"></span></div>
         </div>
         <div class="config__fila">
@@ -125,7 +125,7 @@
           <div class="config__control"><select name="modelo"></select><span class="config__estado" data-estado="modelo"></span></div>
         </div>
         <div class="config__fila">
-          <div class="config__texto"><strong data-t>Modelo para las pantallas del prototipo</strong><span data-t>Generar y corregir HTML. La calidad la fijan el brief, el verificador y tu revisión.</span></div>
+          <div class="config__texto"><strong data-t>Modelo para las pantallas del prototipo</strong><span data-t>Generar y corregir HTML. La calidad la fijan el brief, el verificador y su revisión.</span></div>
           <div class="config__control"><select name="modeloPrototipo"></select><span class="config__estado" data-estado="modeloPrototipo"></span></div>
         </div>
         <div class="config__fila">
@@ -158,7 +158,7 @@
           <button type="button" class="btn btn--secundario btn--icono" id="borrar-copiar" title="Copiar el nombre"></button>
         </div>
       </label>
-      <label>Para confirmar, escribilo acá
+      <label>Para confirmar, escríbalo aquí
         <input name="nombre" required autocomplete="off" spellcheck="false" placeholder="Nombre del proyecto, tal cual" />
       </label>
       <p class="form__error" id="error-borrar" hidden></p>
@@ -229,7 +229,7 @@
       <div class="siguiente" id="siguiente"></div>
       <form class="chat__entrada" id="form-mensaje">
         <div class="selector" id="selector-menciones" hidden></div>
-        <textarea id="entrada" rows="1" placeholder="Escribí acá. Enter envía, Shift+Enter baja de línea." data-t-placeholder autocomplete="off"></textarea>
+        <textarea id="entrada" rows="1" placeholder="Escriba aquí. Enter envía; Shift+Enter, salto de línea." data-t-placeholder autocomplete="off"></textarea>
         <button type="submit" id="enviar" class="btn btn--primario" data-t>Enviar</button>
       </form>
     </section>
@@ -254,7 +254,7 @@
     </div>
     <div class="detalle__cuerpo" id="detalle-cuerpo"></div>
     <form class="detalle__respuesta" id="detalle-respuesta" hidden>
-      <textarea id="detalle-respuesta-texto" rows="1" placeholder="Tu respuesta. Enter envía, Shift+Enter baja de línea." data-t-placeholder></textarea>
+      <textarea id="detalle-respuesta-texto" rows="1" placeholder="Su respuesta. Enter envía; Shift+Enter, salto de línea." data-t-placeholder></textarea>
       <button type="submit" class="btn btn--primario" data-t>Responder</button>
     </form>
     <div class="detalle__pie" id="detalle-pie">
@@ -266,7 +266,7 @@
   <!-- Explorador de carpetas de respaldo -->
   <dialog id="explorador" class="explorador">
     <div class="explorador__cab">
-      <strong>Elegí una carpeta</strong>
+      <strong>Elija una carpeta</strong>
       <button type="button" class="btn btn--secundario btn--chico" id="explorador-inicio">Inicio</button>
       <button type="button" class="btn btn--secundario btn--chico" id="explorador-subir">Subir</button>
     </div>
@@ -278,7 +278,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="/app.js?v=80"></script>
+  <script type="module" src="/app.js?v=81"></script>
   </div><!-- principal -->
   </div><!-- marco-app -->
 </body>
