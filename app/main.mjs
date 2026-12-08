@@ -125,6 +125,8 @@ async function prepararActualizador() {
     actualizador.on("update-available", (info) => avisarActualizacion({ estado: "descargando", version: info.version, porcentaje: 0 }));
     actualizador.on("download-progress", (p) => avisarActualizacion({ estado: "descargando", version: estadoActualizacion.version, porcentaje: Math.round(p.percent || 0), bytes: p.transferred, total: p.total }));
     actualizador.on("update-downloaded", (info) => {
+      // arrancando a medio instalar, Electron puede leer la versión vieja y "descargar" la que ya está: no es una actualización
+      if (!esMayor(info.version, VERSION)) { avisarActualizacion({ estado: "al-dia", version: VERSION, cuando: Date.now() }); return; }
       avisarActualizacion({ estado: "lista", version: info.version });
       bandeja?.displayBalloon?.({ title: "Plano se actualizó", content: `La versión ${info.version} queda instalada al reiniciar Plano.` });
     });
@@ -134,6 +136,7 @@ async function prepararActualizador() {
   } catch (e) { console.warn("[plano] sin actualizador:", e.message); }
 }
 let estadoActualizacion = { estado: "sin-actualizador", version: null };
+function esMayor(a, b) { const A = String(a || "").split(".").map(Number), B = String(b || "").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((A[i] || 0) > (B[i] || 0)) return true; if ((A[i] || 0) < (B[i] || 0)) return false; } return false; }
 function avisarActualizacion(datos) {
   estadoActualizacion = { ...estadoActualizacion, ...datos };
   ventana?.webContents.send("plano:actualizacion", estadoActualizacion);
@@ -159,7 +162,9 @@ async function buscarActualizaciones(aPedido) {
 ipcMain.handle("plano:info", () => ({ escritorio: true, version: VERSION, plataforma: process.platform, puerto, empaquetada: EMPAQUETADA, datos: DATA }));
 ipcMain.on("plano:tema", (_e, { oscuro }) => { if (ventana && process.platform !== "darwin") { try { ventana.setTitleBarOverlay(overlay(Boolean(oscuro))); } catch {} } });
 ipcMain.on("plano:abrir-externo", (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
-ipcMain.on("plano:reiniciar-para-actualizar", () => { saliendo = true; actualizador?.quitAndInstall(); });
+// La instalación se ve: el instalador muestra su ventana de progreso (no silencioso) y es él quien vuelve a abrir Plano
+// cuando terminó de copiar todo, así no hay carrera entre el reinicio y la copia de archivos.
+ipcMain.on("plano:reiniciar-para-actualizar", () => { saliendo = true; actualizador?.quitAndInstall(false, true); });
 ipcMain.handle("plano:estado-actualizacion", () => estadoActualizacion);
 ipcMain.handle("plano:buscar-actualizacion", async () => { if (!actualizador) return estadoActualizacion; try { await actualizador.checkForUpdates(); } catch {} return estadoActualizacion; });
 ipcMain.on("plano:mostrar", mostrar); // un clic en un aviso trae la ventana aunque esté en la bandeja
