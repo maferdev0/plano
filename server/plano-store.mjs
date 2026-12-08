@@ -204,6 +204,12 @@ export function leerPlano(proyecto) {
     if (plano.identidad.tipo_app !== "web") plano.identidad.dispositivos = dispositivosPorTipo(plano.identidad.tipo_app);
     escribirJson(rutaColeccion(proyecto, "identidad"), plano.identidad);
   }
+  // migración: pantallas del prototipo generadas sin versión (quedaban fuera de su versión en la lista)
+  if (plano.prototipo?.some((p) => !p.version) && plano.roadmap?.length) {
+    let cambio = false;
+    for (const p of plano.prototipo) if (!p.version) { const v = plano.roadmap.find((x) => (x.pantallas || []).includes(p.id)); if (v) { p.version = v.id; cambio = true; } }
+    if (cambio) escribirJson(rutaColeccion(proyecto, "prototipo"), { prototipo: plano.prototipo });
+  }
   return plano;
 }
 
