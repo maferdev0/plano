@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=78";
-import { Marked } from "./vendor/marked.js?v=78";
-import DOMPurify from "./vendor/purify.js?v=78";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=79";
+import { Marked } from "./vendor/marked.js?v=79";
+import DOMPurify from "./vendor/purify.js?v=79";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -2689,7 +2689,7 @@ function renderTarea(x, tab) {
     ${x.verificacion?.esperandoPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que hacer")}</strong><p>${esc(x.verificacion.esperandoPersona)}</p><span>${t("Los pasos están en {f}. Cuando termines, apretá Verificar de nuevo.", { f: `${esc(tab.carpeta_app)}/DEPLOY.md` })}</span></div>` : ""}
     ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que mirar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}${urlEntorno ? `<p><a href="${esc(urlEntorno)}" target="_blank" rel="noopener">${esc(urlEntorno)}</a></p>` : ""}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
     <div class="constr__visor"></div>
-    ${renderNotas(x.notas)}
+    ${renderNotas(x.notas, x.id)}
     ${ver ? `<h4>${t("Verificación de Plano")} <small>${esc(cuandoMensaje(new Date(ver.ts).getTime()))}</small></h4><ul class="constr__verif">${ver.resultados.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "mal" : "persona"}"><span>${c.ok === true ? "✓" : c.ok === false ? "✗" : "👁"}</span><div><strong>${esc(c.tipo === "comando" ? c.comando || c.que : c.tipo === "ruta" ? (c.url || c.ruta) : c.tipo === "archivos" ? t("archivos declarados") : c.tipo === "marcas" ? t("marcas del Plano en el código") : c.texto || c.tipo)}</strong>${c.salteado ? ` <em>${t("salteado")}: ${esc(c.salteado)}</em>` : ""}${c.faltan?.length ? `<div class="constr__faltan">${t("Faltan")}: ${c.faltan.map(esc).join(", ")}</div>` : ""}${c.error ? `<div class="constr__faltan">${esc(c.error)}</div>` : ""}${c.ok === false && c.salida ? `<pre>${esc(c.salida.slice(-1200))}</pre>` : ""}</div></li>`).join("")}</ul>` : ""}
     ${x.commit?.hash ? `<p class="constr__nota">${t("Commit")} <code>${esc(x.commit.hash)}</code> · ${esc(x.commit.mensaje || "")}${x.commit.subida ? x.commit.subida.ok ? ` · ${t("subido al repositorio")}` : ` · <span class="constr__faltan">${t("no se pudo subir")}: ${esc(recortar(x.commit.subida.error || "", 120))}</span>` : ""}</p>` : ""}
     ${x.archivos?.length ? `<details class="constr__mas"><summary>${t("Archivos")} (${x.archivos.length})</summary><ul class="constr__archivos">${x.archivos.map((a) => `<li><code>${esc(a)}</code></li>`).join("")}</ul></details>` : ""}
@@ -2707,20 +2707,51 @@ function renderTarea(x, tab) {
   // pantallas: la app real al lado del prototipo aprobado, en el mismo marco
   if (x.tipo === "pantalla" && ["hecha", "aprobada", "devuelta", "verificando"].includes(x.estado)) det.querySelector(".constr__visor").replaceWith(renderComparacion(x, tab));
   if (borradorTarea?.id === x.id) pedirComentarioTarea(zona, x.id, { foco: !escribiendoEnOtroLado() });
+  enlazarNotas(det, x.id);
   return det;
 }
 
 // Las notas del agente: idealmente un objeto { hecho, probar[], decisiones[] } (lo pide el contrato); si vino un texto, se muestra plegado.
-function renderNotas(n) {
+// Las notas las escribe el agente para una persona: los comandos van entre acentos graves (lo pide el contrato), pero
+// si no lo hizo, se reconocen igual por cómo empiezan (npx, npm, git…). Cada comando lleva botón de copiar, las URL son
+// enlaces, y los pasos de prueba se van tildando; lo tildado se recuerda por tarea en este navegador.
+const COMANDO = /(?:^|(?<=[\s:;]))((?:npx|npm|pnpm|yarn|bun|node|deno|git|flutter|dart|cargo|dotnet|pip|pip3|python|python3|curl|docker|convex|vercel|wrangler|supabase|gh)\s[^\n]*?)(?=\s\(|\)[\s,.]|\)$|\.\s|\.$|;\s|$)/g;
+function textoNota(texto) {
+  let s = String(texto ?? "");
+  if (!/`/.test(s)) s = s.replace(COMANDO, (m, cmd) => m.replace(cmd, "`" + cmd.replace(/`/g, "") + "`"));
+  // markdown en línea: código, enlaces (también los sueltos), negritas; sin párrafos
+  const html = markdown(s).replace(/^<p>|<\/p>\s*$/g, "").replace(/<a href="mailto:[^"]*"[^>]*>([^<]*)<\/a>/g, "$1"); // un correo de prueba no es un enlace
+  return html.replace(/<code>([\s\S]*?)<\/code>/g, (m, c) => `<span class="nota__codigo"><code>${c}</code><button type="button" class="nota__copiar" title="${esc(t("Copiar"))}">${ICONO_COPIAR}</button></span>`);
+}
+const clavePasos = (tarea) => `plano.pasos.${proyecto?.id}.${tarea}`;
+function renderNotas(n, tarea) {
   if (!n) return "";
   if (typeof n === "object") {
-    const lista = (arr) => (Array.isArray(arr) ? arr : String(arr || "").split(/\n+/).filter(Boolean)).map((i) => `<li>${esc(String(i))}</li>`).join("");
+    const items = (arr) => (Array.isArray(arr) ? arr : String(arr || "").split(/\n+/).filter(Boolean)).map(String);
+    const hechos = new Set(JSON.parse(localStorage.getItem(clavePasos(tarea)) || "[]"));
+    const probar = items(n.probar), decisiones = items(n.decisiones);
     return `
-      ${n.hecho ? `<h4>${t("Qué quedó hecho")}</h4><p class="constr__hecho">${esc(String(n.hecho))}</p>` : ""}
-      ${n.probar && (Array.isArray(n.probar) ? n.probar.length : n.probar) ? `<h4>${t("Cómo probarlo")}</h4><ol class="constr__probar">${lista(n.probar)}</ol>` : ""}
-      ${n.decisiones && (Array.isArray(n.decisiones) ? n.decisiones.length : n.decisiones) ? `<details class="constr__mas"><summary>${t("Decisiones que tomó el agente")}</summary><ul class="constr__decisiones">${lista(n.decisiones)}</ul></details>` : ""}`;
+      ${n.hecho ? `<h4>${t("Qué quedó hecho")}</h4><p class="constr__hecho">${textoNota(n.hecho)}</p>` : ""}
+      ${probar.length ? `<h4>${t("Cómo probarlo")} <span class="constr__hechos" data-tarea="${esc(tarea)}">${hechos.size ? t("{a} de {n}", { a: Math.min(hechos.size, probar.length), n: probar.length }) : ""}</span></h4><ol class="constr__probar">${probar.map((p, i) => `<li class="paso ${hechos.has(i) ? "paso--hecho" : ""}"><label class="paso__caja"><input type="checkbox" data-paso="${i}" ${hechos.has(i) ? "checked" : ""}><span class="paso__num">${i + 1}</span></label><span class="paso__texto">${textoNota(p)}</span></li>`).join("")}</ol>` : ""}
+      ${decisiones.length ? `<details class="constr__mas"><summary>${t("Decisiones que tomó el agente")}</summary><ul class="constr__decisiones">${decisiones.map((d) => `<li>${textoNota(d)}</li>`).join("")}</ul></details>` : ""}`;
   }
   return `<details class="constr__mas"><summary>${t("Notas del agente")}</summary><div class="constr__notas">${markdown(String(n))}</div></details>`;
+}
+// los botones de copiar y las casillas de los pasos: una sola escucha por tarjeta de tarea
+function enlazarNotas(card, tarea) {
+  card.addEventListener("click", async (e) => {
+    const b = e.target.closest(".nota__copiar");
+    if (b) { e.preventDefault(); await copiar(b.previousElementSibling.textContent, b); }
+  });
+  card.addEventListener("change", (e) => {
+    const c = e.target.closest("input[data-paso]"); if (!c) return;
+    const hechos = new Set(JSON.parse(localStorage.getItem(clavePasos(tarea)) || "[]"));
+    if (c.checked) hechos.add(Number(c.dataset.paso)); else hechos.delete(Number(c.dataset.paso));
+    localStorage.setItem(clavePasos(tarea), JSON.stringify([...hechos]));
+    c.closest(".paso").classList.toggle("paso--hecho", c.checked);
+    const total = card.querySelectorAll("input[data-paso]").length, cont = card.querySelector(".constr__hechos");
+    if (cont) cont.textContent = hechos.size ? t("{a} de {n}", { a: Math.min(hechos.size, total), n: total }) : "";
+  });
 }
 
 let borradorTarea = null; // { id, texto }: el tablero se redibuja solo cada pocos segundos y el comentario no se puede perder
