@@ -155,6 +155,15 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--fo
 .lateral__proyecto span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lateral__proyecto:hover { background: var(--gris-100); color: var(--tinta); }
 .lateral__proyecto--activo { background: var(--gris-100); color: var(--tinta); font-weight: 500; }
+.lateral__item { position: relative; }
+.lateral__item .lateral__proyecto { padding-right: 32px; }
+.lateral__mas { position: absolute; right: 4px; top: 4px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--gris-400); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; opacity: 0; }
+.lateral__mas svg { width: 16px; height: 16px; }
+.lateral__item:hover .lateral__mas, .lateral__mas:focus-visible, .lateral__item:has(.lateral__proyecto--activo) .lateral__mas { opacity: 1; }
+.lateral__mas:hover { color: var(--tinta); background: var(--gris-200); }
+.lateral__progreso { width: 60px; height: 5px; accent-color: var(--primario); vertical-align: middle; }
+.lateral__reiniciar { border: 0; border-radius: 6px; padding: 3px 8px; background: var(--primario); color: var(--primario-texto); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.lateral__reiniciar:hover { filter: brightness(1.1); }
 .lateral__borrador { margin-left: auto; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gris-500); flex: none; }
 .lateral__borrador[hidden] { display: none; }
 .lateral__punto { width: 7px; height: 7px; border-radius: 50%; background: var(--primario); flex: none; animation: latir-suave 1.2s ease-in-out infinite; }

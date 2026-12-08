@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=81";
-import { Marked } from "./vendor/marked.js?v=81";
-import DOMPurify from "./vendor/purify.js?v=81";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=82";
+import { Marked } from "./vendor/marked.js?v=82";
+import DOMPurify from "./vendor/purify.js?v=82";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -63,7 +63,7 @@ async function arrancar() {
   prepararEscritorio();
   config = await (await fetch("/api/config")).json();
   $("#lateral-usuario").textContent = config.usuario && config.usuario !== "vos" ? config.usuario : "";
-  $("#lateral-version").textContent = `Plano ${config.version || ""}`;
+  mostrarActualizacionEnBarra();
   $("#saludo").textContent = t("Hola, {usuario}. ¿Qué desea construir?", { usuario: config.usuario });
   traducirEstatico();
   if (!config.claveConfigurada) { $("#barra-estado").textContent = t("Falta la clave de API: cargala en Configuración"); $("#barra-estado").style.cursor = "pointer"; $("#barra-estado").onclick = () => $("#abrir-config").click(); }
@@ -114,12 +114,7 @@ async function mostrarProyectos() {
     b.onclick = () => { history.pushState({}, "", `?p=${p.id}`); abrirProyecto(p.id); };
     const mas = document.createElement("button");
     mas.type = "button"; mas.className = "sesion__mas"; mas.setAttribute("aria-label", t("Más acciones")); mas.innerHTML = ICONO_MAS;
-    mas.onclick = (e) => { e.stopPropagation(); abrirMenu(mas, [
-      { texto: t("Renombrar"), fn: () => pedirRenombrar(p) },
-      { texto: t("Duplicar…"), fn: () => pedirDuplicar(p) },
-      { texto: t("Exportar"), fn: () => { location.href = `/api/proyectos/${p.id}/exportar`; } },
-      { texto: t("Borrar…"), fn: () => pedirBorrar(p), peligro: true },
-    ]); };
+    mas.onclick = (e) => { e.stopPropagation(); abrirMenu(mas, accionesDeProyecto(p)); };
     li.append(b, mas);
     ul.append(li);
   }
@@ -148,8 +143,8 @@ function pedirBorrar(p) {
     ok.textContent = t("Borrar el proyecto");
     if (!r.ok) { error.textContent = json.error || t("No se pudo borrar."); error.hidden = false; ok.disabled = false; return; }
     dlg.close();
-    try { localStorage.removeItem(`plano.cola.${p.id}`); } catch {}
-    mostrarProyectos();
+    try { localStorage.removeItem(`plano.cola.${p.id}`); localStorage.removeItem(claveBorrador(p.id)); } catch {}
+    if (proyecto && proyecto.id !== p.id && !$("#vista-entrevista").hidden) cargarLateralProyectos(); else mostrarProyectos();
   };
   dlg.showModal();
   input.focus();
@@ -174,7 +169,11 @@ function dialogoProyecto({ titulo, boton, nombre, conCarpeta, alEnviar }) {
     const r = await alEnviar(datos);
     if (r?.error) { error.textContent = r.error; error.hidden = false; return; }
     dlg.close();
-    mostrarProyectos();
+    // desde un proyecto abierto no se sale: se refresca la barra lateral y, si era este, su nombre en la barra
+    if (proyecto && !$("#vista-entrevista").hidden) {
+      const q = r?.proyecto; if (q?.id === proyecto.id && q.nombre) { proyecto.nombre = q.nombre; ponerProyectoEnBarra(proyecto); }
+      cargarLateralProyectos();
+    } else mostrarProyectos();
   };
   dlg.showModal();
   form.elements.nombre.focus(); form.elements.nombre.select();
@@ -296,7 +295,9 @@ function renderActualizacion() {
   const a = actualizacion, linea = document.createElement("span"); linea.className = "config__estado config__estado--quieto actualizacion";
   const boton = (texto, fn, clase = "btn--secundario") => { const b = document.createElement("button"); b.type = "button"; b.className = `btn btn--chico ${clase}`; b.textContent = texto; b.onclick = fn; return b; };
   const buscar = async () => { actualizacion = { ...actualizacion, estado: "buscando" }; renderActualizacion(); actualizacion = await window.plano.buscarActualizacion(); renderActualizacion(); };
-  if (a.estado === "lista") { cont.append(boton(t("Reiniciar para actualizar a {v}", { v: a.version }), () => window.plano.reiniciarParaActualizar(), "btn--primario")); return; }
+  const actual = config.version || infoEscritorio?.version || "";
+  if (a.estado === "lista" && versionMayor(a.version, actual)) { cont.append(boton(t("Reiniciar para instalar {v}", { v: a.version }), () => window.plano.reiniciarParaActualizar(), "btn--primario")); return; }
+  if ((a.estado === "lista" || a.estado === "descargando") && !versionMayor(a.version, actual)) { linea.textContent = t("Al día."); cont.append(linea, boton(t("Buscar ahora"), buscar)); return; }
   if (a.estado === "descargando") { linea.innerHTML = `${esc(t("Descargando la {v}…", { v: a.version || "" }))} <progress class="actualizacion__barra" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; cont.append(linea); return; }
   if (a.estado === "buscando") { linea.textContent = t("Buscando una versión nueva…"); cont.append(linea); return; }
   if (a.estado === "error") { linea.textContent = t("No se pudo comprobar: {e}", { e: recortar(a.error || "", 90) }); linea.classList.add("config__estado--error"); cont.append(linea, boton(t("Buscar de nuevo"), buscar)); return; }
@@ -305,12 +306,24 @@ function renderActualizacion() {
   linea.textContent = t("Se comprueba sola al abrir y cada seis horas.");
   cont.append(linea, boton(t("Buscar ahora"), buscar));
 }
+// Abajo a la izquierda, donde está la versión: ahí se ve que se descarga y, cuando está lista, el botón para reiniciar.
 function mostrarActualizacionEnBarra() {
-  const e = $("#barra-estado"); if (!e) return;
-  const a = actualizacion;
-  if (a.estado === "descargando") { e.textContent = t("Descargando Plano {v}… {p} %", { v: a.version || "", p: a.porcentaje || 0 }); e.style.cursor = ""; e.onclick = null; }
-  else if (a.estado === "lista") { e.textContent = t("Plano {v} está listo: reiniciar para actualizar", { v: a.version }); e.style.cursor = "pointer"; e.onclick = () => window.plano.reiniciarParaActualizar(); }
-  else if (a.estado === "error" && a.limpiarBarra) { e.textContent = ""; e.onclick = null; }
+  const e = $("#lateral-version"); if (!e) return;
+  const a = actualizacion, actual = config.version || infoEscritorio?.version || "";
+  e.innerHTML = "";
+  if (a.estado === "descargando" && versionMayor(a.version, actual)) { e.innerHTML = `${esc(t("Descargando {v}…", { v: a.version || "" }))} <progress class="lateral__progreso" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; return; }
+  if (a.estado === "lista" && versionMayor(a.version, actual)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "lateral__reiniciar"; b.textContent = t("Reiniciar para instalar {v}", { v: a.version }); b.title = t("Plano se cierra, instala la versión nueva a la vista y vuelve a abrirse.");
+    b.onclick = () => window.plano.reiniciarParaActualizar();
+    e.append(b); return;
+  }
+  e.textContent = `Plano ${actual}`;
+}
+// "lista" para una versión que no es mayor que la actual no es una actualización: pasa cuando la app arranca a medio instalar
+function versionMayor(a, b) {
+  const A = String(a || "").split(".").map(Number), B = String(b || "").split(".").map(Number);
+  for (let i = 0; i < 3; i++) { if ((A[i] || 0) > (B[i] || 0)) return true; if ((A[i] || 0) < (B[i] || 0)) return false; }
+  return false;
 }
 function mostrarEstadoConfig(campo, texto, error = false) {
   const el = $(`.config__estado[data-estado="${campo}"]`); if (!el) return;
@@ -2840,6 +2853,15 @@ function marcarLateral(seccion, idProyecto = null) {
   $$(".lateral__proyecto").forEach((b) => b.classList.toggle("lateral__proyecto--activo", b.dataset.id === idProyecto));
 }
 let proyectosRecientes = [];
+// las acciones de un proyecto, las mismas en la lista principal y en la barra lateral
+function accionesDeProyecto(p) {
+  return [
+    { texto: t("Renombrar"), fn: () => pedirRenombrar(p) },
+    { texto: t("Duplicar…"), fn: () => pedirDuplicar(p) },
+    { texto: t("Exportar"), fn: () => { location.href = `/api/proyectos/${p.id}/exportar`; } },
+    { texto: t("Borrar…"), fn: () => pedirBorrar(p), peligro: true },
+  ];
+}
 function renderLateralProyectos(lista) {
   avisarProyectosQueTerminaron(lista);
   proyectosRecientes = lista;
@@ -2851,7 +2873,11 @@ function renderLateralProyectos(lista) {
     b.type = "button"; b.className = "lateral__proyecto" + (proyecto?.id === p.id ? " lateral__proyecto--activo" : ""); b.dataset.id = p.id; b.title = p.carpeta;
     b.innerHTML = `<span>${esc(p.nombre)}</span>${p.trabajando ? '<span class="lateral__punto"></span>' : ""}<span class="lateral__borrador" ${localStorage.getItem(claveBorrador(p.id)) ? "" : "hidden"} title="${esc(t("Hay un mensaje sin mandar"))}">${t("borrador")}</span>`;
     b.onclick = () => { cerrarSiAngosta(); if (proyecto?.id === p.id) return; history.pushState({}, "", `?p=${p.id}`); abrirProyecto(p.id); };
-    li.append(b); ul.append(li);
+    // las mismas acciones que en la lista principal, al pasar el mouse
+    const mas = document.createElement("button");
+    mas.type = "button"; mas.className = "lateral__mas"; mas.setAttribute("aria-label", t("Más acciones")); mas.innerHTML = ICONO_MAS;
+    mas.onclick = (e) => { e.stopPropagation(); abrirMenu(mas, accionesDeProyecto(p)); };
+    li.className = "lateral__item"; li.append(b, mas); ul.append(li);
   }
 }
 async function cargarLateralProyectos() {
