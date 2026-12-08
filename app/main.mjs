@@ -113,14 +113,24 @@ async function prepararActualizador() {
     actualizador = autoUpdater;
     actualizador.autoDownload = true;
     actualizador.autoInstallOnAppQuit = true;
+    // cada paso va a la página, para que se vea qué está pasando (buscando, bajando con porcentaje, lista, error)
+    actualizador.on("checking-for-update", () => avisarActualizacion({ estado: "buscando" }));
+    actualizador.on("update-not-available", (info) => avisarActualizacion({ estado: "al-dia", version: info?.version, cuando: Date.now() }));
+    actualizador.on("update-available", (info) => avisarActualizacion({ estado: "descargando", version: info.version, porcentaje: 0 }));
+    actualizador.on("download-progress", (p) => avisarActualizacion({ estado: "descargando", version: estadoActualizacion.version, porcentaje: Math.round(p.percent || 0), bytes: p.transferred, total: p.total }));
     actualizador.on("update-downloaded", (info) => {
-      ventana?.webContents.send("plano:actualizacion", { version: info.version });
+      avisarActualizacion({ estado: "lista", version: info.version });
       bandeja?.displayBalloon?.({ title: "Plano se actualizó", content: `La versión ${info.version} queda instalada al reiniciar Plano.` });
     });
-    actualizador.on("error", (e) => console.warn("[plano] actualizador:", e.message));
+    actualizador.on("error", (e) => { console.warn("[plano] actualizador:", e.message); avisarActualizacion({ estado: "error", error: e.message }); });
     setTimeout(() => buscarActualizaciones(false), 15000);
     setInterval(() => buscarActualizaciones(false), 6 * 60 * 60 * 1000);
   } catch (e) { console.warn("[plano] sin actualizador:", e.message); }
+}
+let estadoActualizacion = { estado: "sin-actualizador", version: null };
+function avisarActualizacion(datos) {
+  estadoActualizacion = { ...estadoActualizacion, ...datos };
+  ventana?.webContents.send("plano:actualizacion", estadoActualizacion);
 }
 async function buscarActualizaciones(aPedido) {
   if (!actualizador) { if (aPedido) dialog.showMessageBox({ message: "Las actualizaciones automáticas solo funcionan en la versión instalada.", detail: `Estás corriendo Plano ${VERSION} desde el código.` }); return; }
@@ -135,6 +145,8 @@ ipcMain.handle("plano:info", () => ({ escritorio: true, version: VERSION, plataf
 ipcMain.on("plano:tema", (_e, { oscuro }) => { if (ventana && process.platform !== "darwin") { try { ventana.setTitleBarOverlay(overlay(Boolean(oscuro))); } catch {} } });
 ipcMain.on("plano:abrir-externo", (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on("plano:reiniciar-para-actualizar", () => { saliendo = true; actualizador?.quitAndInstall(); });
+ipcMain.handle("plano:estado-actualizacion", () => estadoActualizacion);
+ipcMain.handle("plano:buscar-actualizacion", async () => { if (!actualizador) return estadoActualizacion; try { await actualizador.checkForUpdates(); } catch {} return estadoActualizacion; });
 ipcMain.on("plano:mostrar", mostrar); // un clic en un aviso trae la ventana aunque esté en la bandeja
 ipcMain.handle("plano:elegir-carpeta", async () => {
   const r = await dialog.showOpenDialog(ventana, { properties: ["openDirectory", "createDirectory"], title: "Elegí la carpeta del proyecto" });

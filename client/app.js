@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=79";
-import { Marked } from "./vendor/marked.js?v=79";
-import DOMPurify from "./vendor/purify.js?v=79";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=80";
+import { Marked } from "./vendor/marked.js?v=80";
+import DOMPurify from "./vendor/purify.js?v=80";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -285,15 +285,32 @@ function renderCuenta() {
   $("#config-ruta").textContent = config.rutaConfig || "data/config.json";
   renderActualizacion();
 }
-let actualizacionLista = null; // versión descargada por la app de escritorio, lista para reiniciar
+// La actualización de la app de escritorio, siempre a la vista: en Acerca de Plano con el detalle y en la barra de
+// abajo mientras baja. Nada de "se actualiza sola" sin mostrar que lo está haciendo.
+let actualizacion = { estado: "sin-actualizador" };
+let infoEscritorio = null; // lo que la cáscara sabe de sí misma (versión, si está empaquetada)
 function renderActualizacion() {
   const cont = $("#config-actualizar"); if (!cont) return;
   cont.innerHTML = "";
-  if (!actualizacionLista) { cont.innerHTML = window.plano?.escritorio ? `<span class="config__estado config__estado--quieto">${t("Se actualiza sola al abrir.")}</span>` : ""; return; }
-  const b = document.createElement("button"); b.type = "button"; b.className = "btn btn--primario btn--chico";
-  b.textContent = t("Reiniciar para actualizar a {v}", { v: actualizacionLista });
-  b.onclick = () => window.plano.reiniciarParaActualizar();
-  cont.append(b);
+  if (!window.plano?.escritorio) return;
+  const a = actualizacion, linea = document.createElement("span"); linea.className = "config__estado config__estado--quieto actualizacion";
+  const boton = (texto, fn, clase = "btn--secundario") => { const b = document.createElement("button"); b.type = "button"; b.className = `btn btn--chico ${clase}`; b.textContent = texto; b.onclick = fn; return b; };
+  const buscar = async () => { actualizacion = { ...actualizacion, estado: "buscando" }; renderActualizacion(); actualizacion = await window.plano.buscarActualizacion(); renderActualizacion(); };
+  if (a.estado === "lista") { cont.append(boton(t("Reiniciar para actualizar a {v}", { v: a.version }), () => window.plano.reiniciarParaActualizar(), "btn--primario")); return; }
+  if (a.estado === "descargando") { linea.innerHTML = `${esc(t("Descargando la {v}…", { v: a.version || "" }))} <progress class="actualizacion__barra" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; cont.append(linea); return; }
+  if (a.estado === "buscando") { linea.textContent = t("Buscando una versión nueva…"); cont.append(linea); return; }
+  if (a.estado === "error") { linea.textContent = t("No se pudo comprobar: {e}", { e: recortar(a.error || "", 90) }); linea.classList.add("config__estado--error"); cont.append(linea, boton(t("Buscar de nuevo"), buscar)); return; }
+  if (a.estado === "al-dia") { linea.textContent = t("Estás al día (comprobado {c}).", { c: cuandoMensaje(a.cuando || Date.now()) }); cont.append(linea, boton(t("Buscar ahora"), buscar)); return; }
+  if (infoEscritorio && !infoEscritorio.empaquetada) { linea.textContent = t("Corriendo desde el código: sin actualización automática."); cont.append(linea); return; }
+  linea.textContent = t("Se comprueba sola al abrir y cada seis horas.");
+  cont.append(linea, boton(t("Buscar ahora"), buscar));
+}
+function mostrarActualizacionEnBarra() {
+  const e = $("#barra-estado"); if (!e) return;
+  const a = actualizacion;
+  if (a.estado === "descargando") { e.textContent = t("Descargando Plano {v}… {p} %", { v: a.version || "", p: a.porcentaje || 0 }); e.style.cursor = ""; e.onclick = null; }
+  else if (a.estado === "lista") { e.textContent = t("Plano {v} está listo: reiniciar para actualizar", { v: a.version }); e.style.cursor = "pointer"; e.onclick = () => window.plano.reiniciarParaActualizar(); }
+  else if (a.estado === "error" && a.limpiarBarra) { e.textContent = ""; e.onclick = null; }
 }
 function mostrarEstadoConfig(campo, texto, error = false) {
   const el = $(`.config__estado[data-estado="${campo}"]`); if (!el) return;
@@ -2933,13 +2950,9 @@ function prepararEscritorio() {
   if (window.plano.plataforma === "darwin") document.body.classList.add("mac");
   avisarTemaAlEscritorio();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", avisarTemaAlEscritorio);
-  window.plano.alActualizar?.(({ version }) => {
-    actualizacionLista = version; renderActualizacion();
-    const e = $("#barra-estado");
-    e.textContent = t("Plano {v} está listo: reiniciar para actualizar", { v: version });
-    e.style.cursor = "pointer";
-    e.onclick = () => window.plano.reiniciarParaActualizar();
-  });
+  window.plano.alActualizar?.((datos) => { actualizacion = datos; renderActualizacion(); mostrarActualizacionEnBarra(); });
+  window.plano.info?.().then((i) => { infoEscritorio = i; renderActualizacion(); });
+  window.plano.estadoActualizacion?.().then((datos) => { if (datos) { actualizacion = datos; renderActualizacion(); mostrarActualizacionEnBarra(); } });
   // los enlaces que salen de Plano (la app construida, el navegable compartido) van al navegador de la persona
   document.addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]");
