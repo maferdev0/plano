@@ -1,5 +1,7 @@
 # Compila los instaladores de Plano y los publica como release de GitHub.
-# Se dispara con un tag v* (por ejemplo: git tag v0.3.0 && git push --tags) o a mano desde la pestaña Actions.
+# El release se llama por la versión de package.json (no por el tag): el tag tiene que ser la misma versión, si no el
+# instalador queda bajo otro nombre y la app instalada no se entera.
+# Se dispara con un tag v* (por ejemplo: git tag v0.3.1 && git push --tags) o a mano desde la pestaña Actions.
 # La app instalada lee estos releases para actualizarse sola (electron-updater).
 name: Release
 
