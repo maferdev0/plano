@@ -10,7 +10,7 @@ Tres ideas:
 2. **Dureza ganada.** Cada ítem tiene un nivel: `duro` (cimiento; cambiarlo es caro), `blando` (puede cambiar), `supuesto` (lo asumió el agente; hay que confirmarlo) o `propuesto` (el agente lo pide; la persona lo aprueba). Un ítem se vuelve duro cuando hay cosas construidas encima. El agente nunca toca lo duro; la persona sí, con conocimiento de lo que se rompe.
 3. **La pantalla es la unidad.** La persona no revisa código: revisa pantallas, supuestos y tajadas verticales terminadas. Quince minutos por día.
 
-## Estado: tajada 5 de 6
+## Estado: tajada 6 de 6
 
 | # | Tajada | Estado |
 |---|---|---|
@@ -18,8 +18,8 @@ Tres ideas:
 | 2 | **El Plano legible** — diagrama de entidades dibujado desde el JSON y el **roadmap**: las versiones en que se construye el proyecto, derivadas de lo que cada cosa necesita, con verificador | ✅ |
 | 3 | **Prototipo** — por versión, pantalla por pantalla: la IA la genera con los ids del Plano, vos la ves en un marco de celular o escritorio, la aprobás o la devolvés con un comentario; aprobar congela la pantalla y sus elementos en el Plano | ✅ |
 | 4 | **Construcción** — Plano escribe el contrato (`AGENTS.md`) y el tablero de tareas de la versión; un agente de código externo (Claude Code u otro) las hace una por una; Plano verifica cada tarea sola (comandos, archivos, rutas, marcas en el código) y vos aprobás o devolvés; cada aprobación es un commit | ✅ |
-| 5 | **Plano como aplicación** — app de escritorio (bandeja, inicio automático, actualización sola), tipo de app (web / escritorio / móvil) elegido al crear, avisos de escritorio, **repositorio remoto** (cada tarea aprobada se sube sola), **entornos** (desarrollo, prueba y producción: cada uno sabe qué versión tiene; la versión pasa por prueba antes de publicarse) · falta: agente de código integrado opcional | ⏳ |
-| 6 | Auditor de huérfanos, tester ciego, hooks de `herramientas/` enchufados a la interfaz | — |
+| 5 | **Plano como aplicación** — app de escritorio (bandeja, inicio automático, actualización sola y a la vista), tipo de app (web / escritorio / móvil) elegido al crear, avisos de escritorio, repositorio remoto (cada tarea aprobada se sube sola), entornos (desarrollo, prueba y producción, cada uno sabe qué versión tiene), **Guía** (el proceso completo como pasos tildados según el estado real del proyecto, con el botón que hace lo que sigue) | ✅ |
+| 6 | Auditor de huérfanos, tester ciego, hooks de `herramientas/` enchufados a la interfaz, agente de código integrado opcional | ⏳ |
 
 ## Instalar
 

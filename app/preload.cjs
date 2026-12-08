@@ -11,5 +11,8 @@ contextBridge.exposeInMainWorld("plano", {
   elegirCarpeta: () => ipcRenderer.invoke("plano:elegir-carpeta"),
   reiniciarParaActualizar: () => ipcRenderer.send("plano:reiniciar-para-actualizar"),
   mostrar: () => ipcRenderer.send("plano:mostrar"),
+  // el estado de la actualización: { estado: buscando | al-dia | descargando | lista | error | sin-actualizador, version, porcentaje, error, cuando }
   alActualizar: (fn) => { ipcRenderer.on("plano:actualizacion", (_e, datos) => fn(datos)); },
+  estadoActualizacion: () => ipcRenderer.invoke("plano:estado-actualizacion"),
+  buscarActualizacion: () => ipcRenderer.invoke("plano:buscar-actualizacion"),
 });
