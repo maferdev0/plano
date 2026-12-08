@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=76";
-import { Marked } from "./vendor/marked.js?v=76";
-import DOMPurify from "./vendor/purify.js?v=76";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=79";
+import { Marked } from "./vendor/marked.js?v=79";
+import DOMPurify from "./vendor/purify.js?v=79";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -52,6 +52,7 @@ let tareaActiva = null;    // tarea abierta en la pestaña Construcción
 let relojConstruccion = null;
 let construccionActividad = null; // qué está verificando Plano ahora mismo (lo manda el servidor)
 let repositorio = null; // estado del repo git del proyecto (remoto, rama, commits sin subir)
+let construccionEsperada = false; // el proyecto tiene tablero, aunque todavía no haya llegado
 let construccionResumen = null;   // resumen calculado en el servidor (tiempos, tareas libres)
 let registroAbierto = false;
 let vista = localStorage.getItem("plano.vista") || (window.innerWidth >= 1100 ? "dividida" : "completa");
@@ -84,6 +85,7 @@ const TEMAS = [
 
 let refrescoInicio = null;
 async function mostrarProyectos() {
+  guardarBorrador();
   proyecto = null;
   clearInterval(refrescoInicio);
   refrescoInicio = setInterval(() => { if (!$("#vista-proyectos").hidden && !document.hidden) mostrarProyectos(); else clearInterval(refrescoInicio); }, 5000);
@@ -229,6 +231,7 @@ function renderIdiomas() {
 const SECCIONES_CONFIG = ["apariencia", "avisos", "cuenta", "modelos", "acerca"];
 let seccionConfig = "apariencia";
 async function mostrarConfig(seccion) {
+  guardarBorrador();
   proyecto = null;
   ponerProyectoEnBarra(null, t("Configuración"));
   marcarLateral("config");
@@ -413,14 +416,18 @@ $("#abrir-uso").onclick = () => { history.pushState({}, "", "?uso="); mostrarUso
 
 // ---------- pantalla de trabajo ----------
 async function abrirProyecto(id) {
+  guardarBorrador(); // lo que quedó escrito en el proyecto anterior, con el proyecto anterior
+  if (proyecto?.id !== id) { entrada.value = ""; ajustarEntrada(); }
   const r = await fetch(`/api/proyectos/${id}`);
   if (!r.ok) { history.replaceState({}, "", "/"); return mostrarProyectos(); }
   const datos = await r.json();
   proyecto = datos.proyecto;
+  restaurarBorrador(id);
   plano = datos.plano;
   roadmapUso = datos.roadmapUso || null;
   construible = datos.construible || null;
   construccion = null; tareaActiva = null; repositorio = null;
+  construccionEsperada = Boolean(datos.construccion); // el tablero se carga aparte; mientras tanto la pestaña puede esperar
   if (datos.construccion) cargarConstruccion();
   cargarRevisiones();
   ponerProyectoEnBarra(proyecto);
@@ -719,7 +726,17 @@ function mostrarPensando(div) {
 // La caja de texto arranca de una línea y crece con el contenido, hasta un tope.
 const entrada = $("#entrada");
 function ajustarEntrada() { entrada.style.height = "auto"; entrada.style.height = Math.min(entrada.scrollHeight, 160) + "px"; }
-entrada.addEventListener("input", () => { ajustarEntrada(); actualizarSelector(); });
+entrada.addEventListener("input", () => { ajustarEntrada(); actualizarSelector(); guardarBorrador(); });
+// Lo escrito y no mandado es un borrador del proyecto: cambiar de proyecto o recargar no lo pierde ni lo mezcla con otro.
+const claveBorrador = (id) => `plano.borrador.${id}`;
+function guardarBorrador() {
+  if (!proyecto) return;
+  const v = entrada.value;
+  if (v.trim()) localStorage.setItem(claveBorrador(proyecto.id), v); else localStorage.removeItem(claveBorrador(proyecto.id));
+  const marca = document.querySelector(`.lateral__proyecto[data-id="${proyecto.id}"] .lateral__borrador`);
+  if (marca) marca.hidden = !v.trim();
+}
+function restaurarBorrador(id) { entrada.value = localStorage.getItem(claveBorrador(id)) || ""; ajustarEntrada(); }
 entrada.addEventListener("keydown", (e) => {
   if (selectorAbierto()) {
     if (e.key === "ArrowDown") { e.preventDefault(); moverSelector(1); return; }
@@ -823,6 +840,7 @@ $("#form-mensaje").addEventListener("submit", async (e) => {
   const texto = entrada.value.trim();
   if (!texto) return;
   entrada.value = "";
+  guardarBorrador();
   ajustarEntrada();
   cerrarSelector();
   await enviarTexto(texto);
@@ -991,7 +1009,8 @@ function renderPestanas(subio) {
   }
   const visibles = [["guia", "Guía"], ...COLECCIONES.filter(([clave]) => clave === "identidad" || cantidad(clave))];
   if (construccion) visibles.push(["construccion", "Construcción"]);
-  if (!visibles.some(([c]) => c === pestanaActiva)) pestanaActiva = "guia";
+  // la construcción llega después (se carga aparte): si la URL la pide, se espera en vez de volver a la guía
+  if (!visibles.some(([c]) => c === pestanaActiva) && !(pestanaActiva === "construccion" && construccionEsperada)) pestanaActiva = "guia";
   for (const [clave, titulo] of visibles) {
     const b = document.createElement("button");
     b.type = "button";
@@ -2348,6 +2367,7 @@ function renderLienzo() {
 const TIPO_TEXTO = { entrevista: t("Entrevista"), roadmap: t("Roadmap"), prototipo: t("Pantalla nueva"), revision: t("Revisión de pantalla") };
 let usoDatos = null;
 async function mostrarUso(idProyecto) {
+  guardarBorrador();
   proyecto = null;
   ponerProyectoEnBarra(null, t("Uso"));
   marcarLateral("uso");
@@ -2669,7 +2689,7 @@ function renderTarea(x, tab) {
     ${x.verificacion?.esperandoPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que hacer")}</strong><p>${esc(x.verificacion.esperandoPersona)}</p><span>${t("Los pasos están en {f}. Cuando termines, apretá Verificar de nuevo.", { f: `${esc(tab.carpeta_app)}/DEPLOY.md` })}</span></div>` : ""}
     ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que mirar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}${urlEntorno ? `<p><a href="${esc(urlEntorno)}" target="_blank" rel="noopener">${esc(urlEntorno)}</a></p>` : ""}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
     <div class="constr__visor"></div>
-    ${renderNotas(x.notas)}
+    ${renderNotas(x.notas, x.id)}
     ${ver ? `<h4>${t("Verificación de Plano")} <small>${esc(cuandoMensaje(new Date(ver.ts).getTime()))}</small></h4><ul class="constr__verif">${ver.resultados.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "mal" : "persona"}"><span>${c.ok === true ? "✓" : c.ok === false ? "✗" : "👁"}</span><div><strong>${esc(c.tipo === "comando" ? c.comando || c.que : c.tipo === "ruta" ? (c.url || c.ruta) : c.tipo === "archivos" ? t("archivos declarados") : c.tipo === "marcas" ? t("marcas del Plano en el código") : c.texto || c.tipo)}</strong>${c.salteado ? ` <em>${t("salteado")}: ${esc(c.salteado)}</em>` : ""}${c.faltan?.length ? `<div class="constr__faltan">${t("Faltan")}: ${c.faltan.map(esc).join(", ")}</div>` : ""}${c.error ? `<div class="constr__faltan">${esc(c.error)}</div>` : ""}${c.ok === false && c.salida ? `<pre>${esc(c.salida.slice(-1200))}</pre>` : ""}</div></li>`).join("")}</ul>` : ""}
     ${x.commit?.hash ? `<p class="constr__nota">${t("Commit")} <code>${esc(x.commit.hash)}</code> · ${esc(x.commit.mensaje || "")}${x.commit.subida ? x.commit.subida.ok ? ` · ${t("subido al repositorio")}` : ` · <span class="constr__faltan">${t("no se pudo subir")}: ${esc(recortar(x.commit.subida.error || "", 120))}</span>` : ""}</p>` : ""}
     ${x.archivos?.length ? `<details class="constr__mas"><summary>${t("Archivos")} (${x.archivos.length})</summary><ul class="constr__archivos">${x.archivos.map((a) => `<li><code>${esc(a)}</code></li>`).join("")}</ul></details>` : ""}
@@ -2687,20 +2707,51 @@ function renderTarea(x, tab) {
   // pantallas: la app real al lado del prototipo aprobado, en el mismo marco
   if (x.tipo === "pantalla" && ["hecha", "aprobada", "devuelta", "verificando"].includes(x.estado)) det.querySelector(".constr__visor").replaceWith(renderComparacion(x, tab));
   if (borradorTarea?.id === x.id) pedirComentarioTarea(zona, x.id, { foco: !escribiendoEnOtroLado() });
+  enlazarNotas(det, x.id);
   return det;
 }
 
 // Las notas del agente: idealmente un objeto { hecho, probar[], decisiones[] } (lo pide el contrato); si vino un texto, se muestra plegado.
-function renderNotas(n) {
+// Las notas las escribe el agente para una persona: los comandos van entre acentos graves (lo pide el contrato), pero
+// si no lo hizo, se reconocen igual por cómo empiezan (npx, npm, git…). Cada comando lleva botón de copiar, las URL son
+// enlaces, y los pasos de prueba se van tildando; lo tildado se recuerda por tarea en este navegador.
+const COMANDO = /(?:^|(?<=[\s:;]))((?:npx|npm|pnpm|yarn|bun|node|deno|git|flutter|dart|cargo|dotnet|pip|pip3|python|python3|curl|docker|convex|vercel|wrangler|supabase|gh)\s[^\n]*?)(?=\s\(|\)[\s,.]|\)$|\.\s|\.$|;\s|$)/g;
+function textoNota(texto) {
+  let s = String(texto ?? "");
+  if (!/`/.test(s)) s = s.replace(COMANDO, (m, cmd) => m.replace(cmd, "`" + cmd.replace(/`/g, "") + "`"));
+  // markdown en línea: código, enlaces (también los sueltos), negritas; sin párrafos
+  const html = markdown(s).replace(/^<p>|<\/p>\s*$/g, "").replace(/<a href="mailto:[^"]*"[^>]*>([^<]*)<\/a>/g, "$1"); // un correo de prueba no es un enlace
+  return html.replace(/<code>([\s\S]*?)<\/code>/g, (m, c) => `<span class="nota__codigo"><code>${c}</code><button type="button" class="nota__copiar" title="${esc(t("Copiar"))}">${ICONO_COPIAR}</button></span>`);
+}
+const clavePasos = (tarea) => `plano.pasos.${proyecto?.id}.${tarea}`;
+function renderNotas(n, tarea) {
   if (!n) return "";
   if (typeof n === "object") {
-    const lista = (arr) => (Array.isArray(arr) ? arr : String(arr || "").split(/\n+/).filter(Boolean)).map((i) => `<li>${esc(String(i))}</li>`).join("");
+    const items = (arr) => (Array.isArray(arr) ? arr : String(arr || "").split(/\n+/).filter(Boolean)).map(String);
+    const hechos = new Set(JSON.parse(localStorage.getItem(clavePasos(tarea)) || "[]"));
+    const probar = items(n.probar), decisiones = items(n.decisiones);
     return `
-      ${n.hecho ? `<h4>${t("Qué quedó hecho")}</h4><p class="constr__hecho">${esc(String(n.hecho))}</p>` : ""}
-      ${n.probar && (Array.isArray(n.probar) ? n.probar.length : n.probar) ? `<h4>${t("Cómo probarlo")}</h4><ol class="constr__probar">${lista(n.probar)}</ol>` : ""}
-      ${n.decisiones && (Array.isArray(n.decisiones) ? n.decisiones.length : n.decisiones) ? `<details class="constr__mas"><summary>${t("Decisiones que tomó el agente")}</summary><ul class="constr__decisiones">${lista(n.decisiones)}</ul></details>` : ""}`;
+      ${n.hecho ? `<h4>${t("Qué quedó hecho")}</h4><p class="constr__hecho">${textoNota(n.hecho)}</p>` : ""}
+      ${probar.length ? `<h4>${t("Cómo probarlo")} <span class="constr__hechos" data-tarea="${esc(tarea)}">${hechos.size ? t("{a} de {n}", { a: Math.min(hechos.size, probar.length), n: probar.length }) : ""}</span></h4><ol class="constr__probar">${probar.map((p, i) => `<li class="paso ${hechos.has(i) ? "paso--hecho" : ""}"><label class="paso__caja"><input type="checkbox" data-paso="${i}" ${hechos.has(i) ? "checked" : ""}><span class="paso__num">${i + 1}</span></label><span class="paso__texto">${textoNota(p)}</span></li>`).join("")}</ol>` : ""}
+      ${decisiones.length ? `<details class="constr__mas"><summary>${t("Decisiones que tomó el agente")}</summary><ul class="constr__decisiones">${decisiones.map((d) => `<li>${textoNota(d)}</li>`).join("")}</ul></details>` : ""}`;
   }
   return `<details class="constr__mas"><summary>${t("Notas del agente")}</summary><div class="constr__notas">${markdown(String(n))}</div></details>`;
+}
+// los botones de copiar y las casillas de los pasos: una sola escucha por tarjeta de tarea
+function enlazarNotas(card, tarea) {
+  card.addEventListener("click", async (e) => {
+    const b = e.target.closest(".nota__copiar");
+    if (b) { e.preventDefault(); await copiar(b.previousElementSibling.textContent, b); }
+  });
+  card.addEventListener("change", (e) => {
+    const c = e.target.closest("input[data-paso]"); if (!c) return;
+    const hechos = new Set(JSON.parse(localStorage.getItem(clavePasos(tarea)) || "[]"));
+    if (c.checked) hechos.add(Number(c.dataset.paso)); else hechos.delete(Number(c.dataset.paso));
+    localStorage.setItem(clavePasos(tarea), JSON.stringify([...hechos]));
+    c.closest(".paso").classList.toggle("paso--hecho", c.checked);
+    const total = card.querySelectorAll("input[data-paso]").length, cont = card.querySelector(".constr__hechos");
+    if (cont) cont.textContent = hechos.size ? t("{a} de {n}", { a: Math.min(hechos.size, total), n: total }) : "";
+  });
 }
 
 let borradorTarea = null; // { id, texto }: el tablero se redibuja solo cada pocos segundos y el comentario no se puede perder
@@ -2781,7 +2832,7 @@ function renderLateralProyectos(lista) {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.type = "button"; b.className = "lateral__proyecto" + (proyecto?.id === p.id ? " lateral__proyecto--activo" : ""); b.dataset.id = p.id; b.title = p.carpeta;
-    b.innerHTML = `<span>${esc(p.nombre)}</span>${p.trabajando ? '<span class="lateral__punto"></span>' : ""}`;
+    b.innerHTML = `<span>${esc(p.nombre)}</span>${p.trabajando ? '<span class="lateral__punto"></span>' : ""}<span class="lateral__borrador" ${localStorage.getItem(claveBorrador(p.id)) ? "" : "hidden"} title="${esc(t("Hay un mensaje sin mandar"))}">${t("borrador")}</span>`;
     b.onclick = () => { cerrarSiAngosta(); if (proyecto?.id === p.id) return; history.pushState({}, "", `?p=${p.id}`); abrirProyecto(p.id); };
     li.append(b); ul.append(li);
   }

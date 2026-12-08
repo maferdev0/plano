@@ -155,6 +155,8 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--fo
 .lateral__proyecto span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lateral__proyecto:hover { background: var(--gris-100); color: var(--tinta); }
 .lateral__proyecto--activo { background: var(--gris-100); color: var(--tinta); font-weight: 500; }
+.lateral__borrador { margin-left: auto; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gris-500); flex: none; }
+.lateral__borrador[hidden] { display: none; }
 .lateral__punto { width: 7px; height: 7px; border-radius: 50%; background: var(--primario); flex: none; animation: latir-suave 1.2s ease-in-out infinite; }
 .lateral__pie { flex: none; padding: 10px 18px 12px; border-top: 1px solid var(--gris-100); display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--gris-400); white-space: nowrap; }
 .lateral__velo { position: fixed; inset: 0; background: var(--velo); z-index: 30; }
@@ -731,6 +733,24 @@ dialog::backdrop { background: rgba(24, 24, 27, 0.4); }
 .constr__mirar p { margin: 0; font-size: 14px; }
 .constr__mirar span { font-size: 12.5px; color: var(--gris-500); }
 .constr__hecho { margin: 0; font-size: 13.5px; line-height: 1.5; }
+/* pasos de prueba: casilla + número, se tildan; comandos con botón de copiar */
+.constr__probar { list-style: none; padding-left: 0; gap: 6px; }
+.paso { display: flex; align-items: flex-start; gap: 10px; }
+.paso__caja { position: relative; flex: none; width: 22px; height: 22px; cursor: pointer; }
+.paso__caja input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.paso__num { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--gris-300); display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--gris-500); background: var(--blanco); }
+.paso__caja:hover .paso__num { border-color: var(--primario); color: var(--tinta); }
+.paso--hecho .paso__num { background: var(--ok); border-color: var(--ok); color: #fff; }
+.paso__texto { flex: 1; min-width: 0; padding-top: 2px; }
+.paso--hecho .paso__texto { color: var(--gris-500); }
+.constr__hechos { font-weight: 400; font-size: 12px; color: var(--ok); margin-left: 8px; text-transform: none; letter-spacing: 0; }
+.nota__codigo { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; vertical-align: baseline; }
+.nota__codigo code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--gris-50); border: 1px solid var(--gris-200); border-radius: 5px; padding: 1px 6px; color: var(--tinta); overflow-wrap: anywhere; }
+.nota__copiar { flex: none; width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--gris-500); display: inline-grid; place-items: center; cursor: pointer; }
+.nota__copiar svg { width: 13px; height: 13px; }
+.nota__copiar:hover { background: var(--gris-100); color: var(--tinta); }
+.nota__copiar.accion--ok { color: var(--ok); }
+.constr__hecho a, .paso__texto a, .constr__decisiones a { color: var(--tinta); text-decoration: underline; text-underline-offset: 2px; }
 .constr__probar, .constr__decisiones { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.55; display: flex; flex-direction: column; gap: 3px; }
 .constr__tarea { cursor: pointer; }
 .constr__tarea--activa { background: var(--gris-50); }
