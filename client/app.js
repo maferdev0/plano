@@ -297,7 +297,7 @@ function renderActualizacion() {
   const boton = (texto, fn, clase = "btn--secundario") => { const b = document.createElement("button"); b.type = "button"; b.className = `btn btn--chico ${clase}`; b.textContent = texto; b.onclick = fn; return b; };
   const buscar = async () => { actualizacion = { ...actualizacion, estado: "buscando" }; renderActualizacion(); actualizacion = await window.plano.buscarActualizacion(); renderActualizacion(); };
   if (a.estado === "lista") { cont.append(boton(t("Reiniciar para actualizar a {v}", { v: a.version }), () => window.plano.reiniciarParaActualizar(), "btn--primario")); return; }
-  if (a.estado === "descargando") { linea.innerHTML = `${esc(t("Bajando la {v}…", { v: a.version || "" }))} <progress class="actualizacion__barra" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; cont.append(linea); return; }
+  if (a.estado === "descargando") { linea.innerHTML = `${esc(t("Descargando la {v}…", { v: a.version || "" }))} <progress class="actualizacion__barra" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; cont.append(linea); return; }
   if (a.estado === "buscando") { linea.textContent = t("Buscando una versión nueva…"); cont.append(linea); return; }
   if (a.estado === "error") { linea.textContent = t("No se pudo comprobar: {e}", { e: recortar(a.error || "", 90) }); linea.classList.add("config__estado--error"); cont.append(linea, boton(t("Buscar de nuevo"), buscar)); return; }
   if (a.estado === "al-dia") { linea.textContent = t("Estás al día (comprobado {c}).", { c: cuandoMensaje(a.cuando || Date.now()) }); cont.append(linea, boton(t("Buscar ahora"), buscar)); return; }
@@ -308,7 +308,7 @@ function renderActualizacion() {
 function mostrarActualizacionEnBarra() {
   const e = $("#barra-estado"); if (!e) return;
   const a = actualizacion;
-  if (a.estado === "descargando") { e.textContent = t("Bajando Plano {v}… {p} %", { v: a.version || "", p: a.porcentaje || 0 }); e.style.cursor = ""; e.onclick = null; }
+  if (a.estado === "descargando") { e.textContent = t("Descargando Plano {v}… {p} %", { v: a.version || "", p: a.porcentaje || 0 }); e.style.cursor = ""; e.onclick = null; }
   else if (a.estado === "lista") { e.textContent = t("Plano {v} está listo: reiniciar para actualizar", { v: a.version }); e.style.cursor = "pointer"; e.onclick = () => window.plano.reiniciarParaActualizar(); }
   else if (a.estado === "error" && a.limpiarBarra) { e.textContent = ""; e.onclick = null; }
 }
