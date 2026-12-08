@@ -50,7 +50,7 @@ app.get("/api/carpetas", async (c) => {
 app.post("/api/proyectos", async (c) => {
   const body = await c.req.json();
   try {
-    if (!carpetaExiste(body.carpeta)) return c.json({ error: `La carpeta no existe: ${body.carpeta}. Creala primero (o elegí una que exista).` }, 400);
+    if (!carpetaExiste(body.carpeta)) return c.json({ error: `La carpeta no existe: ${body.carpeta}. Créela primero (o elija una que exista).` }, 400);
     return c.json(crearProyecto(body));
   } catch (e) {
     return c.json({ error: e.message }, 400);
@@ -421,7 +421,7 @@ function correrTurno(c, proyecto, entrevista, idioma = "es") {
       if (ultimoVisible) { delete ultimoVisible.pendiente; delete ultimoVisible.paraAgente; }
       const usoVisible = { entrada: uso.entrada + uso.cacheEscritura + uso.cacheLectura, salida: uso.salida, usd: uso.usd, llamadas: uso.llamadas };
       if (respuesta.trim()) entrevista.visibles.push({ rol: "plano", texto: respuesta, ts: Date.now(), uso: usoVisible, ...(sugerencias?.length ? { sugerencias } : {}) });
-      else entrevista.visibles.push({ rol: "error", texto: "La IA terminó sin escribir nada. Podés reintentar.", ts: Date.now() });
+      else entrevista.visibles.push({ rol: "error", texto: "La IA terminó sin escribir nada. Puede reintentar.", ts: Date.now() });
       // lo que costó queda también donde se ve el resultado: en la versión de la pantalla, o en el roadmap
       if (uso.tipo === "roadmap") entrevista.roadmapUso = { ...usoVisible, ts: Date.now() };
       guardarEntrevista(proyecto, entrevista);
@@ -445,7 +445,7 @@ function correrTurno(c, proyecto, entrevista, idioma = "es") {
         // la persona lo detuvo: no es un error; el mensaje queda sin mandar y se puede reenviar
         const visible = entrevista.visibles.findLast?.((x) => x.rol === "usuario");
         if (visible) visible.detenido = true;
-        entrevista.visibles.push({ rol: "sistema", texto: "Detuviste la respuesta. Tu mensaje quedó sin mandar: podés reenviarlo o escribir otro.", ts: Date.now() });
+        entrevista.visibles.push({ rol: "sistema", texto: "Respuesta detenida. El mensaje quedó sin enviar: puede reenviarlo o escribir otro.", ts: Date.now() });
         guardarEntrevista(proyecto, entrevista);
         await emitir("detenido", {});
         return;
@@ -476,12 +476,12 @@ function describirError(e) {
   const s = e?.status;
   if (s === 401) return "La clave de API no es válida. Revisala en Configuración.";
   if (s === 403) return "La API key no tiene permiso para este modelo.";
-  if (s === 429) return "Demasiadas solicitudes a la API. Esperá un momento y reintentá.";
-  if (s === 529) return "La API está sobrecargada en este momento. Reintentá en unos segundos.";
+  if (s === 429) return "Demasiadas solicitudes a la API. Espere un momento y reintente.";
+  if (s === 529) return "La API está sobrecargada en este momento. Reintente en unos segundos.";
   if (s >= 500) return `Error del lado de la API (${s}). Reintentá.`;
   if (s === 400) return `La API rechazó el pedido: ${e?.error?.error?.message || e?.error?.message || e.message}`.slice(0, 300);
   if (e?.name === "APIConnectionTimeoutError") return "La API tardó demasiado en responder. Reintentá.";
-  if (e?.name === "APIConnectionError") return "No se pudo conectar con la API. Revisá la conexión y reintentá.";
+  if (e?.name === "APIConnectionError") return "No se pudo conectar con la API. Revise la conexión y reintente.";
   return e?.message || "Error desconocido";
 }
 

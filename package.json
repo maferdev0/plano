@@ -1,6 +1,6 @@
 {
   "name": "plano",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Plano — los cimientos de un proyecto, escritos para que la IA los respete.",
   "license": "MIT",
   "private": true,
@@ -57,7 +57,7 @@
         "provider": "github",
         "owner": "maferdev0",
         "repo": "plano",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ],
     "win": {

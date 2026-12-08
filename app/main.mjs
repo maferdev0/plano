@@ -43,7 +43,13 @@ const overlay = (oscuro) => ({ color: oscuro ? "#161618" : "#ffffff", symbolColo
 
 async function arrancarServidor() {
   migrarDatosViejos();
-  const { iniciar } = await import(new URL("../server/index.mjs", import.meta.url).href);
+  // Recién actualizada, la app puede arrancar mientras el instalador todavía copia archivos: si falta un módulo, se
+  // espera y se reintenta durante medio minuto antes de dar el error.
+  let iniciar = null;
+  for (let intento = 0; ; intento++) {
+    try { ({ iniciar } = await import(new URL("../server/index.mjs", import.meta.url).href)); break; }
+    catch (e) { if (e.code !== "ERR_MODULE_NOT_FOUND" || intento >= 10) throw e; await new Promise((r) => setTimeout(r, 3000)); }
+  }
   const r = await iniciar(Number(process.env.PLANO_PUERTO || 4747), { buscarLibre: true });
   puerto = r.puerto;
   return puerto;
@@ -133,11 +139,20 @@ function avisarActualizacion(datos) {
   ventana?.webContents.send("plano:actualizacion", estadoActualizacion);
 }
 async function buscarActualizaciones(aPedido) {
-  if (!actualizador) { if (aPedido) dialog.showMessageBox({ message: "Las actualizaciones automáticas solo funcionan en la versión instalada.", detail: `Estás corriendo Plano ${VERSION} desde el código.` }); return; }
+  if (!actualizador) { if (aPedido) dialog.showMessageBox({ message: "Las actualizaciones automáticas solo funcionan en la versión instalada.", detail: `Plano ${VERSION} se está ejecutando desde el código.` }); return; }
   try {
     const r = await actualizador.checkForUpdates();
     if (aPedido && (!r?.updateInfo || r.updateInfo.version === VERSION)) dialog.showMessageBox({ message: `Plano ${VERSION} es la última versión.` });
-  } catch (e) { if (aPedido) dialog.showMessageBox({ type: "warning", message: "No se pudo buscar actualizaciones.", detail: e.message }); }
+  } catch (e) {
+    if (!aPedido) return;
+    // un motivo en una frase; el volcado técnico, solo si se pide
+    const m = String(e.message || "");
+    const motivo = /latest\.yml|404/.test(m) ? "La versión nueva todavía se está compilando o publicando. Vuelva a intentar en unos minutos."
+      : /ENOTFOUND|ECONNREFUSED|ERR_INTERNET|ETIMEDOUT|net::/.test(m) ? "No hay conexión con GitHub, donde se publican las versiones. Revise la conexión a internet."
+      : "GitHub no respondió como se esperaba.";
+    const r = await dialog.showMessageBox({ type: "warning", message: "No se pudo buscar actualizaciones.", detail: motivo, buttons: ["Aceptar", "Ver el detalle técnico"], defaultId: 0, cancelId: 0 });
+    if (r.response === 1) dialog.showMessageBox({ type: "info", message: "Detalle técnico", detail: m.slice(0, 1500) });
+  }
 }
 
 // ---------- lo que la página puede pedirle a la cáscara ----------
@@ -149,7 +164,7 @@ ipcMain.handle("plano:estado-actualizacion", () => estadoActualizacion);
 ipcMain.handle("plano:buscar-actualizacion", async () => { if (!actualizador) return estadoActualizacion; try { await actualizador.checkForUpdates(); } catch {} return estadoActualizacion; });
 ipcMain.on("plano:mostrar", mostrar); // un clic en un aviso trae la ventana aunque esté en la bandeja
 ipcMain.handle("plano:elegir-carpeta", async () => {
-  const r = await dialog.showOpenDialog(ventana, { properties: ["openDirectory", "createDirectory"], title: "Elegí la carpeta del proyecto" });
+  const r = await dialog.showOpenDialog(ventana, { properties: ["openDirectory", "createDirectory"], title: "Elija la carpeta del proyecto" });
   return r.canceled ? null : r.filePaths[0];
 });
 

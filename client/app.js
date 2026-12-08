@@ -1,7 +1,7 @@
 // Plano — interfaz de la tajada 1: proyectos + conversación + el Plano en pestañas.
-import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=80";
-import { Marked } from "./vendor/marked.js?v=80";
-import DOMPurify from "./vendor/purify.js?v=80";
+import { t, idiomaActual, idiomaElegido, locale, traducirEstatico, IDIOMAS } from "./idiomas.js?v=81";
+import { Marked } from "./vendor/marked.js?v=81";
+import DOMPurify from "./vendor/purify.js?v=81";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -19,16 +19,16 @@ const COLECCIONES = [
 ];
 const TITULO = Object.fromEntries(COLECCIONES.map(([k, v]) => [k, t(v)]));
 const VACIAS = {
-  identidad: [t("Todavía no hay identidad"), t("Qué es, para quién y por qué. Aparece apenas lo contás.")],
+  identidad: [t("Todavía no hay identidad"), t("Qué es, para quién y por qué. Aparece apenas se cuenta.")],
   construccion: [t("Todavía no hay construcción"), t("Cuando todas las pantallas de una versión están aprobadas, Plano prepara el tablero y el contrato para el agente de código.")],
-  decisiones: [t("Sin decisiones"), t("Web o app, responsiva o no, cómo se cobra: cada elección queda acá.")],
+  decisiones: [t("Sin decisiones"), t("Web o app, responsiva o no, cómo se cobra: cada elección queda aquí.")],
   entidades: [t("Sin entidades"), t("Los sustantivos del sistema: negocio, cliente, pedido…")],
   pantallas: [t("Sin pantallas"), t("Lo que la gente ve, con lo que hay en cada una.")],
   acciones: [t("Sin acciones"), t("Los verbos: qué hace alguien, en qué pantalla, sobre qué entidad.")],
   integraciones: [t("Sin integraciones"), t("Servicios externos: pagos, mails, mapas, IA.")],
   innegociables: [t("Sin innegociables"), t("Idioma, colores, tipografía, tono. Lo que no se discute.")],
-  preguntas: [t("Sin preguntas abiertas"), t("Lo que todavía no sabés. El agente no lo decide solo.")],
-  prototipo: [t("Todavía no hay prototipo"), t("Se hace por versión, pantalla por pantalla, y vos aprobás cada una. Arranca desde la v1 en el Roadmap.")],
+  preguntas: [t("Sin preguntas abiertas"), t("Lo que todavía no está decidido. El agente no lo decide solo.")],
+  prototipo: [t("Todavía no hay prototipo"), t("Se hace por versión, pantalla por pantalla, y usted aprueba cada una. Comienza desde la v1 en el Roadmap.")],
   roadmap: [t("Todavía no hay roadmap"), t("Las versiones en que se construye el proyecto, en orden. Se arman con el Plano: nada entra antes que lo que necesita.")],
 };
 const ETIQUETAS_IDENTIDAD = { dispositivos: t("Se usa en"), que_es: t("Qué es"), para_quien: t("Para quién"), por_que: t("Por qué existe"), objetivo: t("Objetivo"), stack: t("Tecnología"), tipo: t("Tipo"), descripcion: t("En una frase") };
@@ -37,7 +37,7 @@ const svg = (paths) => `<svg viewBox="0 0 24 24" fill="currentColor">${paths}</s
 const NIVELES = {
   duro: { nombre: t("Cimiento"), texto: t("Cambiarlo es caro: hay cosas construidas encima o lo definiste con firmeza. El agente no lo toca."), icono: svg(`<path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9V7zm3 7a1.5 1.5 0 0 1 .75 2.8V18h-1.5v-1.2A1.5 1.5 0 0 1 12 14z"/>`) },
   blando: { nombre: t("Puede cambiar"), texto: t("Un detalle que puede moverse sin romper nada."), icono: svg(`<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-5 1 1-5L16.5 3.5zM14.9 6.1l3 3 1.5-1.5-3-3-1.5 1.5z"/>`) },
-  supuesto: { nombre: t("Lo asumió el agente"), texto: t("No lo dijiste vos. Confirmalo o corregilo en la conversación."), icono: svg(`<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 16.2a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm1.2-5.1c-.5.3-.7.6-.7 1.2h-1.9c0-1.4.6-2.1 1.4-2.6.6-.4.9-.7.9-1.2 0-.6-.5-1-1.1-1-.7 0-1.2.4-1.3 1.2H8.6c.1-2 1.5-3.1 3.3-3.1 1.9 0 3.2 1.1 3.2 2.7 0 1.2-.6 1.9-1.9 2.8z"/>`) },
+  supuesto: { nombre: t("Lo asumió el agente"), texto: t("No lo dijo usted. Confírmelo o corríjalo en la conversación."), icono: svg(`<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 16.2a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm1.2-5.1c-.5.3-.7.6-.7 1.2h-1.9c0-1.4.6-2.1 1.4-2.6.6-.4.9-.7.9-1.2 0-.6-.5-1-1.1-1-.7 0-1.2.4-1.3 1.2H8.6c.1-2 1.5-3.1 3.3-3.1 1.9 0 3.2 1.1 3.2 2.7 0 1.2-.6 1.9-1.9 2.8z"/>`) },
   propuesto: { nombre: t("Propuesta del agente"), texto: t("El agente lo pide. No existe hasta que lo apruebes."), icono: svg(`<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/>`) },
 };
 
@@ -64,7 +64,7 @@ async function arrancar() {
   config = await (await fetch("/api/config")).json();
   $("#lateral-usuario").textContent = config.usuario && config.usuario !== "vos" ? config.usuario : "";
   $("#lateral-version").textContent = `Plano ${config.version || ""}`;
-  $("#saludo").textContent = t("Hola {usuario}, ¿qué querés construir?", { usuario: config.usuario });
+  $("#saludo").textContent = t("Hola, {usuario}. ¿Qué desea construir?", { usuario: config.usuario });
   traducirEstatico();
   if (!config.claveConfigurada) { $("#barra-estado").textContent = t("Falta la clave de API: cargala en Configuración"); $("#barra-estado").style.cursor = "pointer"; $("#barra-estado").onclick = () => $("#abrir-config").click(); }
   else if (config.simulado) $("#barra-estado").textContent = t("modo simulado");
@@ -105,7 +105,7 @@ async function mostrarProyectos() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "sesion";
-    const quien = p.ultimoRol === "usuario" ? t("Vos") : p.ultimoRol === "plano" ? "Plano" : "";
+    const quien = p.ultimoRol === "usuario" ? (config.usuario && config.usuario !== "vos" ? config.usuario : t("Yo")) : p.ultimoRol === "plano" ? "Plano" : "";
     b.innerHTML = `
       <span class="sesion__nombre">${esc(p.nombre)}</span>${p.tipo_app && p.tipo_app !== "web" ? `<span class="sesion__tipo">${esc(p.tipo_app === "movil" ? t("móvil") : t("escritorio"))}</span>` : ""}
       <span class="sesion__cuando">${esc(cuando(p.ultimaActividad))}</span>
@@ -170,7 +170,7 @@ function dialogoProyecto({ titulo, boton, nombre, conCarpeta, alEnviar }) {
     e.preventDefault();
     const datos = { nombre: form.elements.nombre.value.trim(), carpeta: form.elements.carpeta.value.trim() };
     if (!datos.nombre) return form.elements.nombre.focus();
-    if (conCarpeta && !datos.carpeta) { error.textContent = t("Elegí la carpeta."); error.hidden = false; return; }
+    if (conCarpeta && !datos.carpeta) { error.textContent = t("Elija la carpeta."); error.hidden = false; return; }
     const r = await alEnviar(datos);
     if (r?.error) { error.textContent = r.error; error.hidden = false; return; }
     dlg.close();
@@ -273,7 +273,7 @@ function renderCuenta() {
   f.elements.usuario.value = config.usuario === "vos" ? "" : config.usuario || "";
   f.elements.claveApi.value = "";
   f.elements.claveApi.placeholder = config.claveConfigurada && config.claveFinal ? `sk-ant-…${config.claveFinal}` : "sk-ant-…";
-  $("#config-clave-estado").textContent = config.simulado ? t("Modo simulado: no se usa.") : config.claveConfigurada ? (config.origenClave === "env" ? t("Cargada desde .env; si escribís una acá, manda esta.") : t("Cargada. Dejá el campo vacío para conservarla.")) : t("Falta. Sin clave la entrevista no responde. Se consigue en console.anthropic.com.");
+  $("#config-clave-estado").textContent = config.simulado ? t("Modo simulado: no se usa.") : config.claveConfigurada ? (config.origenClave === "env" ? t("Cargada desde .env; si escribe una aquí, prevalece esta.") : t("Cargada. Deje el campo vacío para conservarla.")) : t("Falta. Sin clave la entrevista no responde. Se consigue en console.anthropic.com.");
   for (const nombre of ["modelo", "modeloPrototipo"]) {
     const sel = f.elements[nombre]; sel.innerHTML = "";
     const actual = config[nombre];
@@ -300,7 +300,7 @@ function renderActualizacion() {
   if (a.estado === "descargando") { linea.innerHTML = `${esc(t("Descargando la {v}…", { v: a.version || "" }))} <progress class="actualizacion__barra" max="100" value="${a.porcentaje || 0}"></progress> ${a.porcentaje || 0} %`; cont.append(linea); return; }
   if (a.estado === "buscando") { linea.textContent = t("Buscando una versión nueva…"); cont.append(linea); return; }
   if (a.estado === "error") { linea.textContent = t("No se pudo comprobar: {e}", { e: recortar(a.error || "", 90) }); linea.classList.add("config__estado--error"); cont.append(linea, boton(t("Buscar de nuevo"), buscar)); return; }
-  if (a.estado === "al-dia") { linea.textContent = t("Estás al día (comprobado {c}).", { c: cuandoMensaje(a.cuando || Date.now()) }); cont.append(linea, boton(t("Buscar ahora"), buscar)); return; }
+  if (a.estado === "al-dia") { linea.textContent = t("Al día (comprobado {c}).", { c: cuandoMensaje(a.cuando || Date.now()) }); cont.append(linea, boton(t("Buscar ahora"), buscar)); return; }
   if (infoEscritorio && !infoEscritorio.empaquetada) { linea.textContent = t("Corriendo desde el código: sin actualización automática."); cont.append(linea); return; }
   linea.textContent = t("Se comprueba sola al abrir y cada seis horas.");
   cont.append(linea, boton(t("Buscar ahora"), buscar));
@@ -351,8 +351,8 @@ $("#form-nuevo").addEventListener("submit", async (e) => {
   const datos = Object.fromEntries(new FormData(e.target));
   const err = $("#error-nuevo");
   err.hidden = true;
-  if (!datos.carpeta) { err.textContent = t("Elegí la carpeta del proyecto."); err.hidden = false; $("#elegir-carpeta").focus(); return; }
-  if (!datos.tipo_app) { err.textContent = t("Elegí qué tipo de aplicación es: web, de escritorio o móvil. Después no se cambia."); err.hidden = false; return; }
+  if (!datos.carpeta) { err.textContent = t("Elija la carpeta del proyecto."); err.hidden = false; $("#elegir-carpeta").focus(); return; }
+  if (!datos.tipo_app) { err.textContent = t("Elija qué tipo de aplicación es: web, de escritorio o móvil. Después no se cambia."); err.hidden = false; return; }
   const r = await fetch("/api/proyectos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) });
   const json = await r.json();
   if (!r.ok) { err.textContent = json.error; err.hidden = false; return; }
@@ -410,7 +410,7 @@ async function abrirExplorador(ruta) {
   $("#explorador-elegir").disabled = !json.ruta;
   const ul = $("#explorador-lista");
   ul.innerHTML = "";
-  if (!json.subcarpetas.length) ul.innerHTML = `<li class="vacio">No hay subcarpetas. Podés usar esta.</li>`;
+  if (!json.subcarpetas.length) ul.innerHTML = `<li class="vacio">No hay subcarpetas. Puede usar esta.</li>`;
   for (const c of json.subcarpetas) {
     const li = document.createElement("li");
     const b = document.createElement("button");
@@ -457,7 +457,7 @@ async function abrirProyecto(id) {
   const caja = $("#mensajes");
   caja.innerHTML = "";
   visiblesDesde = datos.totalVisibles - datos.visibles.length; // índice del primer mensaje que se muestra
-  if (!datos.visibles.length) agregarMensaje("plano", t("Hola {usuario}, ¿qué querés construir?", { usuario: config.usuario }));
+  if (!datos.visibles.length) agregarMensaje("plano", t("Hola, {usuario}. ¿Qué desea construir?", { usuario: config.usuario }));
   else renderVisibles(datos.visibles, { ultimo: true });
   if (datos.trabajando && !enviando) esperarTurnoAjeno();
   for (const q of leerCola()) { const div = agregarMensaje("usuario", q.texto); marcarFallido(div, t("No se pudo conectar con Plano. ¿Está corriendo el servidor?"), () => reenviarDeCola(q, div)); }
@@ -690,7 +690,7 @@ function refrescarAcciones() {
     } else if (m.classList.contains("msg--plano")) {
       btn(ICONO_COPIAR, t("Copiar"), (b) => copiar(texto, b));
       btn(ICONO_VOZ, t("Leer en voz alta"), (b) => leerEnVozAlta(m, b));
-      if (m === ultimoPlano && ultimoDeTodos === m) btn(ICONO_REINTENTAR, t("Reintentar: la IA vuelve a responder a tu último mensaje"), () => reintentar());
+      if (m === ultimoPlano && ultimoDeTodos === m) btn(ICONO_REINTENTAR, t("Reintentar: la IA vuelve a responder al último mensaje"), () => reintentar());
     } else if (m.classList.contains("msg--error")) {
       if (m === ultimoDeTodos) btn(ICONO_REINTENTAR, "Reintentar", () => reintentar());
     }
@@ -948,13 +948,13 @@ async function correrTurno(url, body, enviado = null) {
         }
         if (generando) { generando.estado = datos.texto === "Pensando…" ? generando.estado : datos.texto; const g = document.querySelector(".proto__generando .pensando__estado"); if (g) g.textContent = generando.estado; }
       } else if (evento === "tarjeta") { if (datos.accion === "construccion") cargarConstruccion(); else aplicarTarjeta(datos); }
-      else if (evento === "fin") { burbuja.querySelector(".msg__estado")?.remove(); if (typeof datos.texto === "string" && datos.texto.trim()) { burbuja.innerHTML = markdown(datos.texto); burbuja.dataset.texto = datos.texto; } ponerSugerencias(burbuja, datos.sugerencias); if (datos.turno) { const u = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1); if (u) u.dataset.turno = datos.turno; } plano = datos.plano; if (datos.roadmapUso) roadmapUso = datos.roadmapUso; cargarRevisiones(); renderPestanas(); renderContenido(); renderSiguiente(); if (datos.uso) { const ult = [...mensajesEl.querySelectorAll(".msg--plano")].at(-1); if (ult) ponerCosto(ult, datos.uso); } if (datos.vacio) agregarMensaje("error", t("La IA terminó sin escribir nada. Podés reintentar.")); avisarFinDeTurno(datos); }
+      else if (evento === "fin") { burbuja.querySelector(".msg__estado")?.remove(); if (typeof datos.texto === "string" && datos.texto.trim()) { burbuja.innerHTML = markdown(datos.texto); burbuja.dataset.texto = datos.texto; } ponerSugerencias(burbuja, datos.sugerencias); if (datos.turno) { const u = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1); if (u) u.dataset.turno = datos.turno; } plano = datos.plano; if (datos.roadmapUso) roadmapUso = datos.roadmapUso; cargarRevisiones(); renderPestanas(); renderContenido(); renderSiguiente(); if (datos.uso) { const ult = [...mensajesEl.querySelectorAll(".msg--plano")].at(-1); if (ult) ponerCosto(ult, datos.uso); } if (datos.vacio) agregarMensaje("error", t("La IA terminó sin escribir nada. Puede reintentar.")); avisarFinDeTurno(datos); }
       else if (evento === "error") {
         const ult = [...mensajesEl.querySelectorAll(".msg--usuario")].at(-1);
         if (datos.pendiente && ult) marcarFallido(ult, datos.mensaje, () => reintentar());
         else agregarMensaje("error", datos.mensaje);
       }
-      else if (evento === "detenido") { if (pararReloj) { pararReloj(); pararReloj = null; } acumulado = ""; burbuja.remove(); agregarMensaje("sistema", t("Detuviste la respuesta. Tu mensaje quedó sin mandar: podés reenviarlo o escribir otro.")); }
+      else if (evento === "detenido") { if (pararReloj) { pararReloj(); pararReloj = null; } acumulado = ""; burbuja.remove(); agregarMensaje("sistema", t("Respuesta detenida. El mensaje quedó sin enviar: puede reenviarlo o escribir otro.")); }
       else if (evento === "aviso") { const pensando = mensajesEl.querySelector(".msg--pensando"); const div = agregarMensaje("sistema", datos.texto); if (pensando) mensajesEl.insertBefore(div, pensando); }
     });
   } catch (err) {
@@ -963,10 +963,10 @@ async function correrTurno(url, body, enviado = null) {
     if (sinServidor && enviado) {
       const q = { texto: enviado.texto, extra: enviado.extra, ts: Date.now() };
       encolar(q);
-      marcarFallido(enviado.div, t("No se pudo conectar con Plano. ¿Está corriendo el servidor? El mensaje queda guardado acá."), () => reenviarDeCola(q, enviado.div));
+      marcarFallido(enviado.div, t("No se pudo conectar con Plano. ¿Está en ejecución el servidor? El mensaje queda guardado aquí."), () => reenviarDeCola(q, enviado.div));
     } else if (enviado) {
       marcarFallido(enviado.div, silencio ? t("Se perdió la conexión con el servidor (90 s sin señal).") : err.message, () => reintentar());
-    } else agregarMensaje("error", silencio ? t("Se perdió la conexión con el servidor (90 s sin señal). Podés reintentar.") : err.message);
+    } else agregarMensaje("error", silencio ? t("Se perdió la conexión con el servidor (90 s sin señal). Puede reintentar.") : err.message);
   } finally {
     clearTimeout(vigilante);
     if (pararReloj) pararReloj();
@@ -1273,7 +1273,7 @@ function renderRoadmap(versiones, resaltarId) {
 
   const barra = document.createElement("div");
   barra.className = "roadmap__barra";
-  barra.innerHTML = `<span>${ordenadas.length} versiones${rojos ? ` · ${rojos} ${rojos === 1 ? "cosa entra" : "cosas entran"} antes que lo que necesita` : ""}${sueltos.length ? ` · ${sueltos.length} sin versión` : ""}</span><span class="roadmap__ayuda">Para cambiar algo, usá el menú de cada ítem o pedíselo a Plano en la conversación.</span>`;
+  barra.innerHTML = `<span>${ordenadas.length} versiones${rojos ? ` · ${rojos} ${rojos === 1 ? "cosa entra" : "cosas entran"} antes que lo que necesita` : ""}${sueltos.length ? ` · ${sueltos.length} sin versión` : ""}</span><span class="roadmap__ayuda">Para cambiar algo, use el menú de cada ítem o pídaselo a Plano en la conversación.</span>`;
   wrap.prepend(barra);
   return wrap;
 }
@@ -1411,7 +1411,7 @@ function renderPrototipo(resaltarId) {
     <div class="proto__lienzo proto__lienzo--${marcoActual}">
       ${hayHtml ? `<div class="marco-caja"><div class="marco-zoom"><div class="marco marco--${marcoActual}"><iframe class="proto__iframe" src="${src}?${paramEstado}${marcoActual === "celular" ? "celular=1&" : ""}t=${est.generada_en || ""}" title="${esc(actual.titulo)}"></iframe></div>${marcoActual === "celular" ? '<div class="bisel"></div>' : ""}</div></div>` : ""}
       ${hayHtml && marcoActual === "celular" ? `<div class="proto__zoom"><button type="button" class="modo__btn modo__btn--texto" data-zoom="-" title="${esc(t("Alejar (Ctrl + rueda)"))}">−</button><button type="button" class="modo__btn" data-ajustar="1" title="${esc(t("Ajustar a la ventana"))}">⤢</button><button type="button" class="modo__btn modo__btn--texto" data-zoom="+" title="${esc(t("Acercar (Ctrl + rueda)"))}">+</button></div>` : ""}
-      ${enCurso ? `<div class="proto__generando ${hayHtml ? "proto__generando--encima" : ""}"><span class="pensando"><span class="pensando__puntos"><i></i><i></i><i></i></span><span class="pensando__estado">${esc(generando.estado)}</span> <span class="pensando__tiempo">${Math.round((Date.now() - generando.inicio) / 1000)} s</span></span><span class="proto__generando-nota">Podés seguir mirando el resto mientras tanto.</span></div>` : (!hayHtml ? `<div class="proto__vacio"><strong>${esc(actual.titulo)}</strong>Todavía no se generó.</div>` : "")}
+      ${enCurso ? `<div class="proto__generando ${hayHtml ? "proto__generando--encima" : ""}"><span class="pensando"><span class="pensando__puntos"><i></i><i></i><i></i></span><span class="pensando__estado">${esc(generando.estado)}</span> <span class="pensando__tiempo">${Math.round((Date.now() - generando.inicio) / 1000)} s</span></span><span class="proto__generando-nota">Puede seguir revisando el resto mientras tanto.</span></div>` : (!hayHtml ? `<div class="proto__vacio"><strong>${esc(actual.titulo)}</strong>Todavía no se generó.</div>` : "")}
     </div>`;
   visor.querySelectorAll("[data-marco]").forEach((b) => { b.onclick = () => { marco = b.dataset.marco; localStorage.setItem("plano.marco", marco); zoomMarco = null; renderContenido(); }; });
   // los estados de la pantalla se eligen de una lista; cambiar recarga solo la pantalla (el iframe) con ?estado=, el zoom y el marco quedan
@@ -1586,7 +1586,7 @@ function pedirComentario(cont, id, { foco = true } = {}) {
 function generarPantalla(id) {
   if (enviando || !id) return;
   const p = (plano.pantallas || []).find((x) => x.id === id);
-  const texto = t("Generá la pantalla «{p}».", { p: p?.titulo || id });
+  const texto = t("Generar la pantalla «{p}».", { p: p?.titulo || id });
   agregarMensaje("usuario", texto, undefined, undefined, true);
   empezarGeneracion(id, t("Generando la pantalla…"));
   correrTurno(`/api/proyectos/${proyecto.id}/mensaje`, { texto, menciones: [], idioma: idiomaActual(), prototipo: { pantalla: id, modo: "generar" } });
@@ -1671,7 +1671,7 @@ async function moverEnRoadmap(tipo, id, desdeId, haciaId) {
 function derivarRoadmap() {
   if (enviando) return;
   if (vista === "completa") { mostrandoChat = true; renderVista(); }
-  const texto = (plano.roadmap || []).length ? "Armá el roadmap de nuevo con el Plano actual." : "Armá el roadmap.";
+  const texto = (plano.roadmap || []).length ? "Vuelve a armar el roadmap con el Plano actual." : "Armar el roadmap.";
   agregarMensaje("usuario", texto, undefined, undefined, true);
   correrTurno(`/api/proyectos/${proyecto.id}/mensaje`, { texto, menciones: [], idioma: idiomaActual(), derivarRoadmap: true });
 }
@@ -1694,15 +1694,15 @@ function estadoProceso() {
 
   // 1. Entrevista
   const ent = { id: "entrevista", titulo: t("Entrevista"), pasos: [], accion: null, chat: null,
-    que: t("Le contás a Plano qué querés construir, como se lo contarías a alguien que lo va a hacer. Plano registra lo que decís como tarjetas (qué es, quién lo usa, qué datos maneja, qué pantallas tiene, qué no se negocia) y, cuando duda, deja una pregunta abierta en vez de decidir solo."),
+    que: t("Le cuenta a Plano qué desea construir, como se lo contaría a quien lo va a hacer. Plano registra lo que dice como tarjetas (qué es, quién lo usa, qué datos maneja, qué pantallas tiene, qué no se negocia) y, cuando duda, deja una pregunta abierta en vez de decidir solo."),
     salida: t("Cuando no quedan preguntas abiertas y hay pantallas y entidades, el Plano está cerrado y se arma el roadmap.") };
   const base = !sinIdentidad && nEnt && nPant;
   ent.pasos.push(P(t("Contar qué es y para quién"), sinIdentidad ? "actual" : "hecha"));
   ent.pasos.push(P(t("Que queden registradas las entidades: los datos que maneja"), nEnt ? "hecha" : sinIdentidad ? "pendiente" : "actual"));
   ent.pasos.push(P(t("Que queden registradas las pantallas: lo que la gente ve"), nPant ? "hecha" : sinIdentidad ? "pendiente" : "actual"));
   ent.pasos.push(P(preguntas ? t("Cerrar las preguntas abiertas ({n})", { n: preguntas }) : t("Sin preguntas abiertas"), base ? (preguntas ? "actual" : "hecha") : "pendiente"));
-  if (sinIdentidad) { ent.ahora = t("Contale a Plano qué querés construir."); ent.accion = [t("Empezar a contar"), irChat("")]; ent.chat = t("Quiero construir …, para …, porque …"); }
-  else if (!base) { const faltan = [!nPant && t("pantallas"), !nEnt && t("entidades")].filter(Boolean); ent.ahora = t("La entrevista sigue: todavía no hay {q} registradas. Contá cómo se usa y qué maneja.", { q: faltan.join(` ${t("ni")} `) }); ent.accion = [t("Seguir contando"), irChat("")]; ent.chat = t("Te cuento cómo se usa, pantalla por pantalla: …"); }
+  if (sinIdentidad) { ent.ahora = t("Cuéntele a Plano qué desea construir."); ent.accion = [t("Empezar a contar"), irChat("")]; ent.chat = t("Quiero construir …, para …, porque …"); }
+  else if (!base) { const faltan = [!nPant && t("pantallas"), !nEnt && t("entidades")].filter(Boolean); ent.ahora = t("La entrevista sigue: todavía no hay {q} registradas. Cuente cómo se usa y qué maneja.", { q: faltan.join(` ${t("ni")} `) }); ent.accion = [t("Seguir contando"), irChat("")]; ent.chat = t("Así se usa, pantalla por pantalla: …"); }
   else if (preguntas) { ent.ahora = preguntas === 1 ? t("Queda 1 pregunta abierta. Siguiente: cerrarla y armar el roadmap.") : t("Quedan {n} preguntas abiertas. Siguiente: cerrarlas y armar el roadmap.", { n: preguntas }); ent.accion = [t("Ver las preguntas"), irPestana("preguntas")]; ent.chat = t("Respondo las preguntas abiertas: …"); }
   else { ent.ahora = t("La entrevista está completa."); ent.chat = t("Quiero cambiar algo del Plano: …"); }
   ent.estado = base && !preguntas ? "hecha" : "actual";
@@ -1710,14 +1710,14 @@ function estadoProceso() {
 
   // 2. Roadmap
   const road = { id: "roadmap", titulo: t("Roadmap"), pasos: [], accion: null, chat: null,
-    que: t("Plano deriva las versiones a partir del Plano: la v1 es lo mínimo que se puede usar, y cada versión siguiente suma pantallas que dependen de las anteriores. Lo mirás y, si querés mover una pantalla de versión, se lo decís al chat."),
+    que: t("Plano deriva las versiones a partir del Plano: la v1 es lo mínimo que se puede usar, y cada versión siguiente suma pantallas que dependen de las anteriores. Se revisa y, para mover una pantalla de versión, se le indica en la conversación."),
     salida: t("Con el roadmap armado, empieza el prototipo de la primera versión.") };
   road.pasos.push(P(t("Armar el roadmap"), versiones.length ? "hecha" : ent.estado === "hecha" ? "actual" : "pendiente"));
   road.pasos.push(P(versiones.length ? t("Revisar las {n} versiones", { n: versiones.length }) : t("Revisarlo"), versiones.length ? "hecha" : "pendiente"));
   if (!versiones.length) {
     road.estado = ent.estado === "hecha" ? "actual" : "pendiente";
     if (road.estado === "actual") { road.ahora = t("El Plano está cerrado. Siguiente: armar el roadmap, las versiones en que se construye."); road.accion = [t("Armar el roadmap"), derivarRoadmap, true]; }
-  } else { road.estado = "hecha"; road.ahora = t("{n} versiones.", { n: versiones.length }); road.accion = [t("Ver el roadmap"), irPestana("roadmap")]; road.chat = t("Mové la pantalla … a la v2"); }
+  } else { road.estado = "hecha"; road.ahora = t("{n} versiones.", { n: versiones.length }); road.accion = [t("Ver el roadmap"), irPestana("roadmap")]; road.chat = t("Mover la pantalla … a la v2"); }
   E.push(road);
 
   // La versión en curso: de acá hasta producción, todo es sobre ella.
@@ -1736,7 +1736,7 @@ function estadoProceso() {
 
   // 3. Prototipo
   const proto = { id: "prototipo", titulo: v ? t("Prototipo de la {v}", { v: v.id }) : t("Prototipo"), pasos: [], accion: null, chat: null,
-    que: t("Pantalla por pantalla: Plano genera un HTML con los ids del Plano, la ves en el marco de celular o de computadora, y la aprobás o la devolvés con un comentario. Aprobar la congela: desde ahí es contrato para la construcción. Cada pantalla cuesta unos centavos."),
+    que: t("Pantalla por pantalla: Plano genera un HTML con los ids del Plano, se ve en el marco de celular o de computadora, y se aprueba o se devuelve con un comentario. Aprobar la congela: desde ahí es contrato para la construcción. Cada pantalla cuesta unos centavos."),
     salida: t("Con todas las pantallas aprobadas y la revisión de la versión sin huecos, se prepara la construcción.") };
   proto.pasos.push(P(t("Iniciar el prototipo de la versión"), iniciada ? "hecha" : v && road.estado === "hecha" ? "actual" : "pendiente"));
   proto.pasos.push(P(t("Generar cada pantalla ({a} de {n})", { a: generadas, n: ids.length }), !iniciada ? "pendiente" : generadas === ids.length ? "hecha" : "actual"));
@@ -1759,7 +1759,7 @@ function estadoProceso() {
     else if (devuelta) { proto.ahora = t("«{p}» está devuelta. Siguiente: pedir la corrección.", { p: titulo(devuelta) }); proto.accion = [t("Pedir la corrección"), () => revisarPantalla(devuelta, estados.get(devuelta)?.comentario), true]; }
     else if (pendiente) { proto.ahora = t("{a} de {n} aprobadas. Siguiente: generar «{p}».", { a: aprobadas, n: ids.length, p: titulo(pendiente) }); proto.accion = [t("Generar"), () => { pantallaActiva = pendiente; generarPantalla(pendiente); }, true]; }
     else proto.ahora = t("{a} de {n} aprobadas.", { a: aprobadas, n: ids.length });
-    proto.chat = t("En la pantalla … cambiá …");
+    proto.chat = t("En la pantalla …, cambiar …");
   }
   E.push(proto);
 
@@ -1772,12 +1772,12 @@ function estadoProceso() {
   const codigoListo = Boolean(tab) && aprobadasC === tareasCodigo.length;
   const irC = (tarea) => () => { if (tarea) tareaActiva = tarea; pestanaActiva = "construccion"; mostrandoChat = false; renderVista(); };
   const cons = { id: "construccion", titulo: v ? t("Construcción de la {v}", { v: v.id }) : t("Construcción"), pasos: [], accion: null, chat: null,
-    que: t("Plano escribe el contrato (AGENTS.md) y el tablero de tareas de la versión. Un agente de código, Claude Code u otro, las hace en orden en la carpeta del proyecto; Plano verifica cada una sola (compila, archivos, rutas, marcas del Plano en el código) y vos aprobás las que te tocan mirar. Cada aprobación es un commit, y un push si hay repositorio."),
+    que: t("Plano escribe el contrato (AGENTS.md) y el tablero de tareas de la versión. Un agente de código, Claude Code u otro, las hace en orden en la carpeta del proyecto; Plano verifica cada una sola (compila, archivos, rutas, marcas del Plano en el código) y usted aprueba las que requieren su revisión. Cada aprobación es un commit, y un push si hay repositorio."),
     salida: t("Con las tareas de código aprobadas, la versión pasa a prueba.") };
   cons.pasos.push(P(t("Preparar la construcción"), tab ? "hecha" : proto.estado === "hecha" ? "actual" : "pendiente"));
-  cons.pasos.push(P(t("Abrir la carpeta del proyecto en Claude Code y decirle «seguí con el Plano»"), !tab ? "pendiente" : tareasCodigo.some((x) => x.estado !== "pendiente") ? "hecha" : "actual"));
+  cons.pasos.push(P(t("Abrir la carpeta del proyecto en Claude Code e indicarle «seguí con el Plano»"), !tab ? "pendiente" : tareasCodigo.some((x) => x.estado !== "pendiente") ? "hecha" : "actual"));
   cons.pasos.push(P(tab ? t("El agente hace las tareas y Plano las verifica ({a} de {n} aprobadas)", { a: aprobadasC, n: tareasCodigo.length }) : t("El agente hace las tareas y Plano las verifica"), !tab ? "pendiente" : codigoListo ? "hecha" : "actual"));
-  cons.pasos.push(P(t("Aprobar las que esperan tu mirada"), esperan.length ? "actual" : codigoListo ? "hecha" : "pendiente"));
+  cons.pasos.push(P(t("Aprobar las que esperan su revisión"), esperan.length ? "actual" : codigoListo ? "hecha" : "pendiente"));
   if (!tab) {
     cons.estado = proto.estado === "hecha" ? "actual" : "pendiente";
     if (cons.estado === "actual") { cons.ahora = t("Las {n} pantallas de la {v} están aprobadas y la revisión no encontró huecos. Siguiente: preparar la construcción.", { n: ids.length, v: v.id }); cons.accion = [t("Preparar la construcción de la {v}", { v: v.id }), () => prepararConstruccion(v.id)]; }
@@ -1787,7 +1787,7 @@ function estadoProceso() {
     if (esperan.length) { const tt = tab.tareas.find((x) => x.id === esperan[0]); cons.ahora = t("«{p}» pasó la verificación. Siguiente: mirarla y aprobarla.", { p: tt?.titulo || esperan[0] }); cons.accion = [t("Revisar"), irC(esperan[0])]; }
     else if (r.por.devuelta) { cons.ahora = t("{n} tarea(s) devueltas esperan al agente. {a} de {t} aprobadas.", { n: r.por.devuelta, a: aprobadasC, t: tareasCodigo.length }); cons.accion = [t("Ver el tablero"), irC()]; }
     else if (r.por.en_curso || r.por.hecha || r.por.verificando) { cons.ahora = t("El agente está trabajando. {a} de {t} aprobadas.", { a: aprobadasC, t: tareasCodigo.length }); cons.accion = [t("Ver el tablero"), irC()]; }
-    else { cons.ahora = t("La construcción está preparada. Abrí la carpeta {c} en Claude Code y decile: seguí con el Plano.", { c: tab.carpeta_app }); cons.accion = [t("Ver el tablero"), irC()]; cons.copiar = t("seguí con el Plano"); }
+    else { cons.ahora = t("La construcción está preparada. Abra la carpeta {c} en Claude Code e indíquele: seguí con el Plano.", { c: tab.carpeta_app }); cons.accion = [t("Ver el tablero"), irC()]; cons.copiar = t("seguí con el Plano"); }
   }
   E.push(cons);
 
@@ -1806,9 +1806,9 @@ function estadoProceso() {
     const verificada = hecha && tarea.verificacion?.ok === true, esperando = hecha && tarea.verificacion?.esperandoPersona;
     const previa = cons.estado === "hecha" && (e === "produccion" ? ["hecha", "omitida"].includes(E.find((x) => x.id === "prueba")?.estado) : true);
     if (!esInstalable) et.pasos.push(P(e === "prueba" ? t("Escribir la URL de prueba en Construcción, en Entornos") : nativo ? t("Si hay, escribir el enlace de descarga o de la tienda en Entornos (opcional)") : t("Escribir la URL de producción en Construcción, en Entornos"), urlOk ? "hecha" : previa ? "actual" : "pendiente"));
-    et.pasos.push(P(esInstalable ? t("El agente produce el instalable de prueba") : e === "produccion" && nativo ? t("El agente produce la build de producción y deja en DEPLOY.md lo que te toca a vos") : t("El agente deja la versión corriendo ahí (lo que no puede hacer, lo deja en DEPLOY.md)"), aprobadaEt || hecha ? "hecha" : enCurso || devuelta ? "actual" : "pendiente"));
+    et.pasos.push(P(esInstalable ? t("El agente produce el instalable de prueba") : e === "produccion" && nativo ? t("El agente produce la build de producción y deja en DEPLOY.md lo que le corresponde a usted") : t("El agente deja la versión corriendo ahí (lo que no puede hacer, lo deja en DEPLOY.md)"), aprobadaEt || hecha ? "hecha" : enCurso || devuelta ? "actual" : "pendiente"));
     et.pasos.push(P(esInstalable || (nativo && e === "produccion") ? t("Plano verifica que compile y que el archivo exista") : t("Plano verifica que la URL responda con la primera pantalla"), aprobadaEt || verificada ? "hecha" : esperando ? "actual" : "pendiente"));
-    et.pasos.push(P(esInstalable ? t("Lo instalás, lo probás y aprobás") : e === "produccion" ? t("La probás como la va a usar la gente y aprobás") : t("La probás desde otro dispositivo y aprobás"), aprobadaEt ? "hecha" : verificada ? "actual" : "pendiente"));
+    et.pasos.push(P(esInstalable ? t("Instalarlo, probarlo y aprobar") : e === "produccion" ? t("Probarla como la va a usar la gente y aprobar") : t("Probarla desde otro dispositivo y aprobar"), aprobadaEt ? "hecha" : verificada ? "actual" : "pendiente"));
     if (!tab || !previa) et.estado = "pendiente";
     else if (aprobadaEt) { et.estado = "hecha"; et.ahora = ent?.desde ? t("La {v} está en {e} desde {d}.", { v: tab.version, e: e === "prueba" ? t("prueba") : t("producción"), d: cuandoMensaje(new Date(ent.desde).getTime()) }) : t("Aprobada."); }
     else {
@@ -1818,16 +1818,16 @@ function estadoProceso() {
       else if (esperando) { et.ahora = tarea.verificacion.esperandoPersona; et.accion = [t("Ver la tarea"), irC(tarea.id)]; }
       else if (devuelta) { et.ahora = t("«{p}» está devuelta: el agente la retoma.", { p: tarea.titulo }); et.accion = [t("Ver la tarea"), irC(tarea.id)]; }
       else if (enCurso || hecha) { et.ahora = t("El agente está con «{p}».", { p: tarea?.titulo }); et.accion = [t("Ver la tarea"), irC(tarea.id)]; }
-      else if (tarea) { et.ahora = t("Le toca al agente: «{p}». Si no está trabajando, decile en Claude Code: seguí con el Plano.", { p: tarea.titulo }); et.accion = [t("Ver la tarea"), irC(tarea.id)]; et.copiar = t("seguí con el Plano"); }
-      else { et.ahora = t("La tarea de este entorno no está en el tablero: volvé a preparar la construcción."); et.accion = [t("Ver el tablero"), irC()]; }
+      else if (tarea) { et.ahora = t("Le corresponde al agente: «{p}». Si no está trabajando, indíquele en Claude Code: seguí con el Plano.", { p: tarea.titulo }); et.accion = [t("Ver la tarea"), irC(tarea.id)]; et.copiar = t("seguí con el Plano"); }
+      else { et.ahora = t("La tarea de este entorno no está en el tablero: vuelva a preparar la construcción."); et.accion = [t("Ver el tablero"), irC()]; }
     }
     return et;
   };
   E.push(etapaEntorno("prueba", "prueba", v ? t("Prueba de la {v}", { v: v.id }) : t("Prueba"),
-    nativo ? t("La versión corre fuera de la máquina del agente: un instalable de prueba en tu teléfono o tu computadora, contra el backend de prueba. La probás como la va a usar la gente.") : t("La versión corre fuera de tu máquina, en una URL de prueba con sus propios datos, y la probás desde otro dispositivo como la va a usar la gente. Nada de esto toca producción."),
+    nativo ? t("La versión corre fuera de la máquina del agente: un instalable de prueba en su teléfono o su computadora, contra el backend de prueba. Se prueba como la va a usar la gente.") : t("La versión corre fuera de su equipo, en una URL de prueba con sus propios datos, y se prueba desde otro dispositivo como la va a usar la gente. Nada de esto toca producción."),
     t("Probada y aprobada, la versión se publica.")));
   E.push(etapaEntorno("produccion", "publicacion", v ? t("Producción de la {v}", { v: v.id }) : t("Producción"),
-    nativo ? t("La build firmada de producción, publicada donde diga el Plano: la tienda o un enlace de descarga. Lo que exige tu cuenta (crear la app en la consola, firmar) el agente lo deja en DEPLOY.md, paso a paso.") : t("La versión en el dominio real, para la gente. El agente hace la build y el deploy que puede; lo que exige tu cuenta (DNS, crear la app en el panel) lo deja en DEPLOY.md, paso a paso, y Plano verifica la URL pública cuando lo hacés."),
+    nativo ? t("La build firmada de producción, publicada donde diga el Plano: la tienda o un enlace de descarga. Lo que exige su cuenta (crear la app en la consola, firmar) el agente lo deja en DEPLOY.md, paso a paso.") : t("La versión en el dominio real, para la gente. El agente hace la build y el deploy que puede; lo que exige su cuenta (DNS, crear la app en el panel) lo deja en DEPLOY.md, paso a paso, y Plano verifica la URL pública cuando usted lo hace."),
     t("Con la versión en producción, empieza la siguiente.")));
 
   // 7. Siguiente versión
@@ -1835,7 +1835,7 @@ function estadoProceso() {
   const prod = E.find((x) => x.id === "produccion"), prueba = E.find((x) => x.id === "prueba");
   const versionLista = cons.estado === "hecha" && ["hecha", "omitida"].includes(prueba.estado) && ["hecha", "omitida"].includes(prod.estado);
   const next = { id: "siguiente", titulo: sig ? t("Siguiente versión: la {v}", { v: sig.id }) : t("Después"), pasos: [], accion: null,
-    que: sig ? t("Cuando la {a} está en producción, la {b} arranca en el prototipo: sus pantallas ya están en el roadmap. Si cambió lo que querés, primero se lo contás al chat y el Plano se actualiza; después se prototipa.", { a: v?.id, b: sig.id }) : t("Es la última versión del roadmap. Si hay más que hacer, se lo contás al chat y Plano agrega versiones al roadmap."),
+    que: sig ? t("Cuando la {a} está en producción, la {b} comienza en el prototipo: sus pantallas ya están en el roadmap. Si cambió lo que desea, primero se lo cuenta en la conversación y el Plano se actualiza; después se prototipa.", { a: v?.id, b: sig.id }) : t("Es la última versión del roadmap. Si hay más que hacer, se indica en la conversación y Plano agrega versiones al roadmap."),
     chat: sig ? t("Para la {v} quiero cambiar: …", { v: sig.id }) : t("Lo que sigue después de la {v} es: …", { v: v?.id || "v1" }) };
   next.estado = versionLista ? "actual" : "pendiente";
   if (versionLista && sig) { next.ahora = t("La {v} está lista. Siguiente: el prototipo de la {s}.", { v: v.id, s: sig.id }); if (sig.pantallas?.length) next.accion = [t("Prototipar la {v}", { v: sig.id }), () => iniciarPrototipo(sig), true]; }
@@ -2640,25 +2640,25 @@ function renderConstruccion() {
   let ahora, tono = "agente", botonVerificar = false;
   if (construccionActividad) { ahora = `<strong>${t("Plano está verificando")}</strong> «${esc(construccionActividad.titulo)}»: ${esc(construccionActividad.paso)} · ${esc(hace(construccionActividad.desde) || "")}`; tono = "plano"; }
   else if (porVerificar.length) { ahora = `<strong>${t("Plano tiene que verificar")}</strong> ${t("{n} tarea(s) que el agente marcó como hechas: {l}.", { n: porVerificar.length, l: porVerificar.map((x) => `«${esc(x.titulo)}»`).join(", ") })}`; tono = "plano"; botonVerificar = true; }
-  else if (esperandoPersona.length) { ahora = `<strong>${t("Te toca a vos")}</strong> ${esperandoPersona.map((x) => `«${esc(x.titulo)}»: ${esc(x.verificacion.esperandoPersona)}`).join(" ")} ${t("Los pasos están en {f}. Cuando termines, apretá Verificar ahora.", { f: `<code>${esc(tab.carpeta_app)}/DEPLOY.md</code>` })}`; tono = "persona"; botonVerificar = true; }
-  else if (r.paraPersona.length) { ahora = `<strong>${t("Te toca a vos")}</strong> ${t("{n} tarea(s) pasaron la verificación de Plano y esperan que las mires y las apruebes o devuelvas. El agente no sigue con lo que depende de ellas hasta que lo hagas.", { n: r.paraPersona.length })}`; tono = "persona"; }
+  else if (esperandoPersona.length) { ahora = `<strong>${t("Pendiente de su revisión")}</strong> ${esperandoPersona.map((x) => `«${esc(x.titulo)}»: ${esc(x.verificacion.esperandoPersona)}`).join(" ")} ${t("Los pasos están en {f}. Cuando termines, apretá Verificar ahora.", { f: `<code>${esc(tab.carpeta_app)}/DEPLOY.md</code>` })}`; tono = "persona"; botonVerificar = true; }
+  else if (r.paraPersona.length) { ahora = `<strong>${t("Pendiente de su revisión")}</strong> ${t("{n} tarea(s) pasaron la verificación de Plano y esperan que las mires y las apruebes o devuelvas. El agente no sigue con lo que depende de ellas hasta que lo hagas.", { n: r.paraPersona.length })}`; tono = "persona"; }
   else if (r.terminada) { ahora = `<strong>${t("Construida.")}</strong> ${t("Las {n} tareas están aprobadas.", { n: r.total })}`; tono = "ok"; }
   else if ((rs.enCurso || []).length) { ahora = `<strong>${t("El agente está trabajando")}</strong> ${t("en {l}.", { l: rs.enCurso.map((id) => `«${esc(titulo(id))}»`).join(", ") })}${rs.ultimoAgente ? ` ${t("Última señal del agente: {h}.", { h: esc(hace(rs.ultimoAgente)) })}` : ""}`; }
   else if ((rs.libres || []).length && rs.ultimoAgente && Date.now() - new Date(rs.ultimoAgente).getTime() < 120000) { ahora = `<strong>${t("El agente está entre tareas.")}</strong> ${t("Última señal del agente: {h}.", { h: esc(hace(rs.ultimoAgente)) })}`; }
-  else if ((rs.libres || []).length) { ahora = `<strong>${t("El agente está parado.")}</strong> ${t("Hay {n} tarea(s) listas para tomar ({l}) y ninguna en curso. Si Claude Code se detuvo, decile: {c}.", { n: rs.libres.length, l: rs.libres.slice(0, 3).map((id) => `«${esc(titulo(id))}»`).join(", ") + (rs.libres.length > 3 ? "…" : ""), c: `<code>${esc(comando)}</code>` })}${rs.ultimoAgente ? ` ${t("Última señal del agente: {h}.", { h: esc(hace(rs.ultimoAgente)) })}` : ""}`; tono = "parado"; }
+  else if ((rs.libres || []).length) { ahora = `<strong>${t("El agente está parado.")}</strong> ${t("Hay {n} tarea(s) listas para tomar ({l}) y ninguna en curso. Si Claude Code se detuvo, indíquele: {c}.", { n: rs.libres.length, l: rs.libres.slice(0, 3).map((id) => `«${esc(titulo(id))}»`).join(", ") + (rs.libres.length > 3 ? "…" : ""), c: `<code>${esc(comando)}</code>` })}${rs.ultimoAgente ? ` ${t("Última señal del agente: {h}.", { h: esc(hace(rs.ultimoAgente)) })}` : ""}`; tono = "parado"; }
   else if (r.por.devuelta) { ahora = `<strong>${t("Hay tareas devueltas")}</strong> ${t("esperando al agente.")}`; tono = "parado"; }
-  else ahora = t("Nada pendiente de tu lado por ahora.");
+  else ahora = t("Nada pendiente de su parte por ahora.");
   cab.innerHTML = `
     <div class="constr__titulo"><div><strong>${esc(tab.version)} · ${esc(tab.titulo)}</strong><span>${t("{a} de {n} tareas aprobadas", { a: r.por.aprobada || 0, n: r.total })}${r.por.devuelta ? ` · ${t("{n} devueltas", { n: r.por.devuelta })}` : ""}${r.paraPersona.length ? ` · ${t("{n} para revisar", { n: r.paraPersona.length })}` : ""}</span></div>
       <button type="button" class="btn btn--fantasma btn--chico constr__regenerar" title="${esc(t("Reescribe AGENTS.md y las descripciones de las tareas desde el Plano actual. Sin IA, no gasta nada. No borra nada: estados, archivos, notas y commits se conservan."))}">${t("Volver a preparar")} <small>${t("sin IA")}</small></button></div>
     <div class="constr__barra"><div class="constr__progreso" style="width:${Math.round(((r.por.aprobada || 0) / Math.max(1, r.total)) * 100)}%"></div></div>
     <div class="constr__turno constr__turno--${tono}"><div>${ahora}</div>${botonVerificar ? `<button type="button" class="btn btn--chico btn--secundario constr__verificar-ahora">${t("Verificar ahora")}</button>` : ""}</div>
     <div class="constr__como">
-      <p>${t("Abrí la carpeta")} <code>${esc(tab.carpeta_app)}</code> ${t("del proyecto en Claude Code (o el agente que uses) y decile:")} <button type="button" class="constr__copiar" title="${esc(t("Copiar"))}"><code>${esc(comando)}</code></button>. ${t("El contrato está en")} <code>AGENTS.md</code>; ${t("el agente marca cada tarea en")} <code>plano/construccion.json</code> ${t("y Plano la verifica sola. A vos te llegan las pantallas para aprobar.")}</p>
+      <p>${t("Abra la carpeta")} <code>${esc(tab.carpeta_app)}</code> ${t("del proyecto en Claude Code (o el agente que utilice) e indíquele:")} <button type="button" class="constr__copiar" title="${esc(t("Copiar"))}"><code>${esc(comando)}</code></button>. ${t("El contrato está en")} <code>AGENTS.md</code>; ${t("el agente marca cada tarea en")} <code>plano/construccion.json</code> ${t("y Plano la verifica sola. Las pantallas llegan para su aprobación.")}</p>
     </div>
     <div class="constr__entornos">${renderEntornos(tab)}</div>
     <div class="constr__repo">${renderRepositorio()}</div>
-    <details class="constr__mas constr__registro" ${registroAbierto ? "open" : ""}><summary>${t("Registro")} (${(tab.registro || []).length})</summary><ol class="constr__eventos">${[...(tab.registro || [])].reverse().slice(0, 40).map((e) => `<li class="constr__evento constr__evento--${esc(e.quien)}"><time>${esc(hace(e.ts) || "")}</time><span class="constr__quien">${esc(e.quien === "plano" ? "Plano" : e.quien === "agente" ? t("agente") : t("vos"))}</span><span>${esc(e.texto)}</span></li>`).join("") || `<li class="constr__evento"><span>${t("Todavía no pasó nada.")}</span></li>`}</ol></details>`;
+    <details class="constr__mas constr__registro" ${registroAbierto ? "open" : ""}><summary>${t("Registro")} (${(tab.registro || []).length})</summary><ol class="constr__eventos">${[...(tab.registro || [])].reverse().slice(0, 40).map((e) => `<li class="constr__evento constr__evento--${esc(e.quien)}"><time>${esc(hace(e.ts) || "")}</time><span class="constr__quien">${esc(e.quien === "plano" ? "Plano" : e.quien === "agente" ? t("agente") : config.usuario && config.usuario !== "vos" ? config.usuario : t("usted"))}</span><span>${esc(e.texto)}</span></li>`).join("") || `<li class="constr__evento"><span>${t("Todavía no pasó nada.")}</span></li>`}</ol></details>`;
   cab.querySelector(".constr__copiar").onclick = (e) => { navigator.clipboard?.writeText(comando); e.currentTarget.classList.add("constr__copiar--ok"); setTimeout(() => e.currentTarget?.classList.remove("constr__copiar--ok"), 900); };
   cab.querySelector(".constr__regenerar").onclick = () => prepararConstruccion(tab.version);
   cab.querySelector(".constr__verificar-ahora")?.addEventListener("click", verificarAhora);
@@ -2703,8 +2703,8 @@ function renderTarea(x, tab) {
     </header>
     ${x.estado === "devuelta" && x.comentario ? `<p class="constr__devuelta">${esc(x.comentario)}</p>` : ""}
     ${bloqueada.length && x.estado === "pendiente" ? `<p class="constr__nota">${t("Espera a:")} ${bloqueada.map((d) => esc(tab.tareas.find((y) => y.id === d)?.titulo || d)).join(", ")}</p>` : ""}
-    ${x.verificacion?.esperandoPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que hacer")}</strong><p>${esc(x.verificacion.esperandoPersona)}</p><span>${t("Los pasos están en {f}. Cuando termines, apretá Verificar de nuevo.", { f: `${esc(tab.carpeta_app)}/DEPLOY.md` })}</span></div>` : ""}
-    ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que tenés que mirar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}${urlEntorno ? `<p><a href="${esc(urlEntorno)}" target="_blank" rel="noopener">${esc(urlEntorno)}</a></p>` : ""}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
+    ${x.verificacion?.esperandoPersona ? `<div class="constr__mirar"><strong>${t("Lo que debe hacer")}</strong><p>${esc(x.verificacion.esperandoPersona)}</p><span>${t("Los pasos están en {f}. Cuando termines, apretá Verificar de nuevo.", { f: `${esc(tab.carpeta_app)}/DEPLOY.md` })}</span></div>` : ""}
+    ${paraPersona ? `<div class="constr__mirar"><strong>${t("Lo que debe revisar")}</strong>${(x.criterios || []).filter((c) => c.tipo === "persona").map((c) => `<p>${esc(c.texto)}</p>`).join("")}${urlEntorno ? `<p><a href="${esc(urlEntorno)}" target="_blank" rel="noopener">${esc(urlEntorno)}</a></p>` : ""}<span>${t("Lo demás (compila, archivos, data-plano) ya lo verificó Plano.")}</span></div>` : ""}
     <div class="constr__visor"></div>
     ${renderNotas(x.notas, x.id)}
     ${ver ? `<h4>${t("Verificación de Plano")} <small>${esc(cuandoMensaje(new Date(ver.ts).getTime()))}</small></h4><ul class="constr__verif">${ver.resultados.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "mal" : "persona"}"><span>${c.ok === true ? "✓" : c.ok === false ? "✗" : "👁"}</span><div><strong>${esc(c.tipo === "comando" ? c.comando || c.que : c.tipo === "ruta" ? (c.url || c.ruta) : c.tipo === "archivos" ? t("archivos declarados") : c.tipo === "marcas" ? t("marcas del Plano en el código") : c.texto || c.tipo)}</strong>${c.salteado ? ` <em>${t("salteado")}: ${esc(c.salteado)}</em>` : ""}${c.faltan?.length ? `<div class="constr__faltan">${t("Faltan")}: ${c.faltan.map(esc).join(", ")}</div>` : ""}${c.error ? `<div class="constr__faltan">${esc(c.error)}</div>` : ""}${c.ok === false && c.salida ? `<pre>${esc(c.salida.slice(-1200))}</pre>` : ""}</div></li>`).join("")}</ul>` : ""}
@@ -2776,7 +2776,7 @@ function pedirComentarioTarea(cont, id, { foco = true } = {}) {
   cont.hidden = false; cont.innerHTML = "";
   if (borradorTarea?.id !== id) borradorTarea = { id, texto: "" };
   const ta = document.createElement("textarea");
-  ta.className = "proto__comentario"; ta.rows = 1; ta.placeholder = t("Qué está mal o qué falta, en tus palabras. El agente lo lee en la tarea.");
+  ta.className = "proto__comentario"; ta.rows = 1; ta.placeholder = t("Qué está mal o qué falta, en sus palabras. El agente lo lee en la tarea.");
   ta.value = borradorTarea.texto;
   const ajustar = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
   ta.oninput = () => { borradorTarea = { id, texto: ta.value }; ajustar(); };
@@ -2881,14 +2881,14 @@ function renderEntornos(tab) {
     if (E[e]?.usar === false) return `<span class="entorno__estado entorno__estado--apagado">${t("no se usa")}</span>`;
     if (E[e]?.version && E[e].version === tab.version) return `<span class="entorno__estado entorno__estado--ok">${t("tiene la {v} desde {d}", { v: E[e].version, d: cuandoMensaje(new Date(E[e].desde).getTime()) })}</span>`;
     const base = E[e]?.version ? t("tiene la {v}", { v: E[e].version }) : t("todavía nada");
-    const paso = !tarea ? "" : tarea.estado === "aprobada" ? "" : tarea.estado === "hecha" ? ` · ${t("la {v} espera tu aprobación", { v: tab.version })}` : tarea.estado === "en_curso" ? ` · ${t("el agente está dejando la {v}", { v: tab.version })}` : tarea.estado === "devuelta" ? ` · ${t("la {v} está devuelta", { v: tab.version })}` : ` · ${t("la {v} llega con la tarea «{t}»", { v: tab.version, t: tarea.titulo })}`;
+    const paso = !tarea ? "" : tarea.estado === "aprobada" ? "" : tarea.estado === "hecha" ? ` · ${t("la {v} espera su aprobación", { v: tab.version })}` : tarea.estado === "en_curso" ? ` · ${t("el agente está dejando la {v}", { v: tab.version })}` : tarea.estado === "devuelta" ? ` · ${t("la {v} está devuelta", { v: tab.version })}` : ` · ${t("la {v} llega con la tarea «{t}»", { v: tab.version, t: tarea.titulo })}`;
     return `<span class="entorno__estado">${esc(base)}${esc(paso)}</span>`;
   };
   const sw = (e) => `<label class="switch entorno__usar" title="${esc(t("Usar este entorno en el proyecto"))}"><input type="checkbox" class="switch__input" data-entorno="${e}" ${E[e]?.usar === false ? "" : "checked"}><i class="switch__pista"></i></label>`;
   const url = (e, ph) => `<input class="constr__url entorno__url" data-entorno="${e}" value="${esc(E[e]?.url || "")}" placeholder="${esc(ph)}" spellcheck="false" ${E[e]?.usar === false ? "disabled" : ""}><span class="constr__guardado" hidden>${t("guardado")}</span>`;
   const instalable = (() => { const x = tareaDe("prueba"); const a = (x?.archivos || []).find((f) => /\.(apk|aab|ipa|exe|msi|dmg|pkg|AppImage|deb|rpm|zip)$/i.test(f)); return a ? `<code>${esc(a)}</code>` : `<span class="entorno__nota">${t("lo produce la tarea de prueba; el agente anota el archivo")}</span>`; })();
   return `
-    <div class="entorno"><span class="entorno__nombre">${t("Desarrollo")}</span><span class="entorno__campo">${url("desarrollo", "http://localhost:5173")}</span><span class="entorno__estado">${t("tu máquina; acá trabaja el agente")}</span></div>
+    <div class="entorno"><span class="entorno__nombre">${t("Desarrollo")}</span><span class="entorno__campo">${url("desarrollo", "http://localhost:5173")}</span><span class="entorno__estado">${t("su equipo; aquí trabaja el agente")}</span></div>
     <div class="entorno"><span class="entorno__nombre">${t("Prueba")}</span><span class="entorno__campo">${sw("prueba")}${nativo ? (E.prueba?.usar === false ? "" : instalable) : url("prueba", "https://prueba.…")}</span>${estadoDe("prueba", "prueba")}</div>
     <div class="entorno"><span class="entorno__nombre">${t("Producción")}</span><span class="entorno__campo">${sw("produccion")}${url("produccion", nativo ? t("enlace de descarga o de la tienda (opcional)") : "https://…")}</span>${estadoDe("produccion", "publicacion")}</div>`;
 }
@@ -2909,7 +2909,7 @@ function enlazarEntornos(cont) {
 function renderRepositorio() {
   const r = repositorio;
   if (!r) return `<span class="constr__repo-texto">${t("Repositorio")}: …</span>`;
-  if (!r.remoto) return `<span class="constr__repo-texto"><strong>${t("Repositorio remoto")}</strong> ${t("Sin conectar. Pegá la URL del repo (GitHub u otro) y cada tarea aprobada se sube sola.")}</span><span class="constr__repo-campo"><input class="constr__repo-url" placeholder="https://github.com/usuario/proyecto.git" spellcheck="false"><button type="button" class="btn btn--chico btn--secundario constr__repo-conectar">${t("Conectar")}</button></span>`;
+  if (!r.remoto) return `<span class="constr__repo-texto"><strong>${t("Repositorio remoto")}</strong> ${t("Sin conectar. Pegue la URL del repositorio (GitHub u otro) y cada tarea aprobada se subirá sola.")}</span><span class="constr__repo-campo"><input class="constr__repo-url" placeholder="https://github.com/usuario/proyecto.git" spellcheck="false"><button type="button" class="btn btn--chico btn--secundario constr__repo-conectar">${t("Conectar")}</button></span>`;
   const estado = r.pendientes === null ? t("todavía no se subió nada") : r.pendientes === 0 ? t("al día") : t("{n} commit(s) sin subir", { n: r.pendientes });
   return `<span class="constr__repo-texto"><strong>${t("Repositorio")}</strong> ${r.web ? `<a href="${esc(r.web)}" target="_blank" rel="noopener">${esc(r.web.replace(/^https:\/\//, ""))}</a>` : esc(r.remoto)}${r.rama ? ` · ${esc(r.rama)}` : ""} · ${esc(estado)}</span><span class="constr__repo-campo">${r.pendientes !== 0 ? `<button type="button" class="btn btn--chico btn--secundario constr__repo-subir">${t("Subir ahora")}</button>` : ""}<button type="button" class="btn btn--chico btn--fantasma constr__repo-cambiar" title="${esc(t("Cambiar o quitar el remoto"))}">${t("Cambiar")}</button></span>`;
 }
@@ -2969,7 +2969,7 @@ function prepararEscritorio() {
 const TIPOS_AVISO = () => ({
   pantalla: t("Cuando termina una pantalla del prototipo"),
   respuesta: t("Cuando el agente responde en la conversación"),
-  construccion: t("Cuando una tarea de la construcción espera tu aprobación"),
+  construccion: t("Cuando una tarea de la construcción espera su aprobación"),
   parado: t("Cuando el agente de código se detiene"),
 });
 const AVISOS_POR_DEFECTO = { pantalla: true, respuesta: true, construccion: true, parado: true };
@@ -3004,13 +3004,13 @@ function avisarConstruccion(resumen, tablero) {
     const id = proyecto.id;
     for (const tid of ahora) if (!paraPersonaVistas.has(tid)) {
       const tarea = tablero.tareas.find((x) => x.id === tid);
-      notificar("construccion", t("«{t}» espera tu aprobación", { t: tarea?.titulo || tid }), t("Pasó la verificación de Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; tareaActiva = tid; mostrandoChat = false; renderVista(); }));
+      notificar("construccion", t("«{t}» espera su aprobación", { t: tarea?.titulo || tid }), t("Pasó la verificación de Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; tareaActiva = tid; mostrandoChat = false; renderVista(); }));
     }
   }
   paraPersonaVistas = ahora;
   const parado = (resumen.libres || []).length && !(resumen.enCurso || []).length && resumen.ultimoAgente && Date.now() - new Date(resumen.ultimoAgente).getTime() > 120000 && !resumen.terminada;
   if (paradoAvisado === null) { paradoAvisado = Boolean(parado); return; }
-  if (parado && !paradoAvisado) { const id = proyecto.id; notificar("parado", t("{p}: el agente de código se detuvo", { p: proyecto.nombre }), t("Hay tareas listas y ninguna en curso. Decile en Claude Code: seguí con el Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; mostrandoChat = false; renderVista(); })); }
+  if (parado && !paradoAvisado) { const id = proyecto.id; notificar("parado", t("{p}: el agente de código se detuvo", { p: proyecto.nombre }), t("Hay tareas listas y ninguna en curso. Indíquele en Claude Code: seguí con el Plano."), () => irAlProyecto(id, () => { pestanaActiva = "construccion"; mostrandoChat = false; renderVista(); })); }
   paradoAvisado = Boolean(parado);
 }
 let trabajandoAntes = null;
@@ -3035,5 +3035,5 @@ function renderAvisos() {
     const tx = document.createElement("div"); tx.className = "config__texto"; tx.innerHTML = `<strong>${esc(texto)}</strong>`;
     fila.append(tx, sw); cont.append(fila);
   }
-  nota.textContent = Notification.permission === "denied" ? t("Los avisos están bloqueados para este sitio en el navegador. Permitilos en la configuración del sitio para recibirlos.") : t("Solo avisa cuando no estás mirando Plano. Hacer clic en el aviso abre lo que pasó.");
+  nota.textContent = Notification.permission === "denied" ? t("Los avisos están bloqueados para este sitio en el navegador. Permitilos en la configuración del sitio para recibirlos.") : t("Solo avisa cuando Plano no está a la vista. Hacer clic en el aviso abre lo que pasó.");
 }
